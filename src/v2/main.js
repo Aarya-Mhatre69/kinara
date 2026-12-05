@@ -73,7 +73,7 @@ const cine = { goal: null, anchor: new THREE.Vector3(), hasAnchor: false, tilt: 
   canvas.addEventListener('wheel', (e) => {
     if (renderer.xr.isPresenting) return; e.preventDefault(); e.stopImmediatePropagation();
     const d = camera.position.distanceTo(controls.target), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-    cine.goal = clamp((cine.goal ?? d) * Math.exp(clamp(dy, -240, 240) * 0.0016), controls.minDistance, controls.maxDistance);
+    cine.goal = clamp((cine.goal ?? d) * Math.exp(clamp(dy, -240, 240) * 0.0022), controls.minDistance, controls.maxDistance);
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); plane.constant = -controls.target.y;
     cine.hasAnchor = !!ray.ray.intersectPlane(plane, cine.anchor) && cine.anchor.distanceTo(camera.position) < 8000; cine.tilt = 1; tween = null;
     controls.dispatchEvent({ type: 'start' }); // counts as the user steering (pauses follow-cam auto-framing)
@@ -82,16 +82,16 @@ const cine = { goal: null, anchor: new THREE.Vector3(), hasAnchor: false, tilt: 
 const _co = new THREE.Vector3(), _cs = new THREE.Spherical();
 function cineZoom(dt) {
   if (cine.goal === null) return;
-  const t = controls.target, d = camera.position.distanceTo(t), nd = d + (cine.goal - d) * (1 - Math.exp(-dt * 4.2)), r = nd / d;
+  const t = controls.target, d = camera.position.distanceTo(t), nd = d + (cine.goal - d) * (1 - Math.exp(-dt * 7.5)), r = nd / d;
   _co.copy(camera.position).sub(t);
   if (cine.hasAnchor) { const pull = 1 - r; _cs.setFromVector3(_co); t.x += (cine.anchor.x - t.x) * pull; t.z += (cine.anchor.z - t.z) * pull; } // the point under the cursor stays put
   _cs.setFromVector3(_co); _cs.radius = nd;
   // swoop: close in = flatter (more horizon), far out = steeper (more map). Only while zooming, so it never fights your own tilting.
   const want = clamp(1.38 - 0.16 * Math.log10(Math.max(8, nd) / 8), 0.6, 1.38); let dphi = want - _cs.phi;
   if ((cine.goal < d && dphi < 0) || (cine.goal > d && dphi > 0)) dphi = 0; // zooming in only ever levels the view; zooming out only tips it down
-  _cs.phi += dphi * Math.min(1, dt * 1.6) * cine.tilt; _cs.phi = clamp(_cs.phi, controls.minPolarAngle, controls.maxPolarAngle);
+  _cs.phi += dphi * Math.min(1, dt * 2.6) * cine.tilt; _cs.phi = clamp(_cs.phi, controls.minPolarAngle, controls.maxPolarAngle);
   camera.position.copy(t).add(_co.setFromSpherical(_cs));
-  cine.tilt = Math.max(0, cine.tilt - dt * 0.6);
+  cine.tilt = Math.max(0, cine.tilt - dt * 0.9);
   if (Math.abs(nd - cine.goal) < Math.max(0.05, cine.goal * 0.002)) cine.goal = null;
 }
 { // Hold (~0.3 s) then drag = grab the map and slide it under your finger/cursor. Shift+drag does it instantly. A plain drag still orbits 360°.
