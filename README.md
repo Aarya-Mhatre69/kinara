@@ -13,6 +13,8 @@
 <a href="https://kinara-omega.vercel.app/"><img src="https://img.shields.io/badge/✦_Visit_Kinara-f2b14e?style=for-the-badge&labelColor=0e1420" alt="Visit Kinara"></a>
 &nbsp;
 <a href="docs/media/kinara.mp4"><img src="https://img.shields.io/badge/▶_Watch_the_film-0e1420?style=for-the-badge" alt="Watch the film"></a>
+&nbsp;
+<a href="NOTICE.md"><img src="https://img.shields.io/badge/licence-AGPL--3.0-0e1420?style=for-the-badge" alt="Licence: AGPL-3.0"></a>
 
 <br><br>
 
@@ -118,6 +120,12 @@ Made with care by **Aarya Mhatre**
 <sub>Map data © OpenStreetMap contributors, Overture Maps, and Copernicus / ESA ([full credits](docs/ATTRIBUTION.md)).<br>
 Inspired by [Mumbai 3D](https://mumbai-3d.easemyhood.workers.dev/). The people are fictional and written with affection.<br>
 Curious how it's made? [Here's the technical side →](docs/HOW_IT_WORKS.md)</sub>
+
+<br>
+
+⭐ **If Kinara made you smile, give it a star.** Want to add your own town, a festival or a character? [Contributions are welcome →](CONTRIBUTING.md)
+
+<sub>Code under [AGPL-3.0](LICENSE) · characters, writing and media under [CC BY-NC-SA 4.0](NOTICE.md) · map data under ODbL · [what this means](NOTICE.md)</sub>
 
 <br>
 

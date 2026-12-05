@@ -461,7 +461,7 @@ const finished = new Promise((resolve) => {
 // ───────── UI ─────────
 const tagEls = []; for (let i = 0; i < 28; i++) { const d = document.createElement('div'); d.style.display = 'none'; $('#tags').appendChild(d); tagEls.push(d); }
 const namedPois = man.pois.filter((p) => p.n && !/^(ATM|.*ATM)$/i.test(p.n)).map((p) => ({ n: p.n, x: p.p[0], z: p.p[1], k: p.k }));
-let labelsOn = true; const _v = new THREE.Vector3();
+let labelsOn = false; const _v = new THREE.Vector3(); // place names start hidden; Settings → Show → Place names turns them on
 function updateLabels() {
   const alt = camera.position.y - groundH(camera.position.x, camera.position.z);
   if (!labelsOn || alt > 320) { tagEls.forEach((e) => (e.style.display = 'none')); return; }

@@ -41,20 +41,4 @@ python tools/build_dist.py     # dist/: minified bundle + baked area + film, rea
 **Deploying (Vercel):** either `python tools/build_dist.py` then `vercel deploy dist --prod`, or import this repo in the Vercel dashboard with
 *Build command* `python3 tools/build_dist.py` and *Output directory* `dist` (framework preset: Other).
 
-The deployed site serves a minified bundle; this repository (the readable source, the baker and the raw-data pipeline) is private.
-
-
-## Running it
-
-```bash
-python tools/serve.py          # http://localhost:5173  (no-cache dev server)
-npm test                       # content + data checks
-npm run check                  # syntax-check every module
-python tools/build_dist.py     # dist/: minified bundle + baked area + film, ready to deploy
-```
-
-**Deploying (Vercel):** either `python tools/build_dist.py` then `vercel deploy dist --prod`, or import this repo in the Vercel dashboard with
-*Build command* `python3 tools/build_dist.py` and *Output directory* `dist` (framework preset: Other).
-
-The deployed site serves a minified bundle; this repository (the readable source, the baker and the raw-data pipeline) is private.
-
+The live site serves a minified bundle; the readable source is right here. Licences: see [NOTICE.md](../NOTICE.md).

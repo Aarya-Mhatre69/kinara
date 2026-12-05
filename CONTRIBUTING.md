@@ -28,6 +28,16 @@ npm run check                   # syntax-check every module
 New features should be a module like these — see [docs/MODULES.md](docs/MODULES.md).
 
 ## Pull requests
+0. **Fork, branch, PR.** `main` is protected: every change lands through a pull request reviewed by the maintainer.
 1. Keep one idea per PR; say what you saw in the browser.
 2. `npm test` and `npm run check` must pass (CI runs them).
 3. Credit data sources; never add assets whose licence we can't redistribute (see `docs/ATTRIBUTION.md`).
+4. **Sign off your commits** with `git commit -s`. This certifies the [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change, or have the right to contribute it.
+
+## Licence
+By contributing, you agree that your work is released under the same licences as the files you change:
+- **Code:** AGPL-3.0, with the attribution and name terms in [NOTICE.md](NOTICE.md).
+- **Characters, writing and media:** CC BY-NC-SA 4.0.
+- **Map data:** ODbL.
+
+Forks are welcome. Please keep the "Made by Aarya Mhatre" credit and give your fork its own name (see [NOTICE.md](NOTICE.md)).

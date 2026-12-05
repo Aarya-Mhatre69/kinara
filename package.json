@@ -10,5 +10,11 @@
     "serve": "python tools/serve.py",
     "build": "python tools/build_dist.py"
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-only",
+  "author": "Aarya Mhatre (https://github.com/Aarya-Mhatre69)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aarya-Mhatre69/kinara"
+  },
+  "homepage": "https://kinara-omega.vercel.app/"
 }
