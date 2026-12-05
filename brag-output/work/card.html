@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&family=Josefin+Sans:wght@600&family=Mukta:wght@500&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a0f1a}
+  .card{position:relative;width:100vw;height:100vh;background:center/cover no-repeat;font-family:'IBM Plex Sans',sans-serif;color:#eef1f6}
+  .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,15,.05) 0%,rgba(5,8,15,.15) 40%,rgba(5,8,15,.72) 100%)}
+  .t{position:absolute;left:0;right:0;text-align:center}
+  .mark{font:600 calc(10.5vmin) 'Josefin Sans',sans-serif;letter-spacing:.42em;padding-left:.42em;text-shadow:0 6px 40px rgba(0,0,0,.55)}
+  .dev{font:500 calc(5vmin) 'Mukta',sans-serif;color:#ffb454;letter-spacing:.06em;text-shadow:0 3px 24px rgba(0,0,0,.6)}
+  .sub{font-size:calc(3.2vmin);opacity:.95;text-shadow:0 2px 18px rgba(0,0,0,.7)}
+  .chips{display:flex;justify-content:center;gap:1.4vmin;flex-wrap:wrap}
+  .chip{padding:.9vmin 2vmin;border-radius:99px;background:rgba(10,17,30,.62);border:1px solid rgba(232,238,248,.2);font-size:calc(2.25vmin);backdrop-filter:blur(8px)}
+  .by{font-size:calc(2.2vmin);color:#cfd6e2} .by b{color:#ffe0b0;font-weight:500}
+</style></head>
+<body><div class="card" id="c"><div class="shade"></div>
+  <div class="t" id="m" style="top:20%"><div class="mark">KINARA</div></div>
+  <div class="t" id="d" style="top:39%"><div class="dev">किनारा</div></div>
+  <div class="t" id="s" style="top:52%"><div class="sub">A fishing town on India's Konkan coast, rebuilt from open map data — and left to live.</div></div>
+  <div class="t" id="k" style="bottom:14%"><div class="chips"><span class="chip">16,504 real buildings</span><span class="chip">322 people with their own days</span><span class="chip">trains · boats · monsoons</span><span class="chip">runs in your browser</span></div></div>
+  <div class="t" style="bottom:5%"><div class="by">Made by <b>Aarya Mhatre</b> · open source · github.com/Aarya-Mhatre69/kinara</div></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search); document.getElementById('c').style.backgroundImage = `url(${q.get('bg') || 'stills/dusk.png'})`;
+  if (q.get('sq')) { document.getElementById('m').style.top = '24%'; document.getElementById('d').style.top = '36%'; document.getElementById('s').style.top = '45%'; document.getElementById('s').firstChild.style.padding = '0 8%'; }
+</script>
+</body></html>
