@@ -15,7 +15,23 @@ This compares two views from 2026-12-05: Mumbai 3D at Gateway of India, and Kina
 
 ## Plan
 
-### Phase 1: light and colour (about 1 day, biggest win per hour)
+### Phase 1: light and colour ✅ done 2026-12-05
+
+![Phase 1: top row before, bottom row after (town 16:55, market 10:30, coast at dawn)](media/realism/phase1_before_after.jpg)
+
+Shipped:
+- The sky environment map is rebuilt only when the sun or the weather changes. Each rebuild takes about 4 ms on an RTX 4050, at most twice a second.
+- The sun follows its real path for Uran's latitude: today's date, or the date for the chosen season. The Sunrise, Golden hour and Night presets, and the start time, follow the real sunrise and sunset.
+- Walls use a muted palette with per-building dust.
+- Roofs blend 45–55% with the Sentinel-2 colour under each building.
+- Shadows are snapped to their own texel grid, so edges stay still as the camera moves.
+
+What we tried and why it changed:
+- The first pass used sky light at full strength. It bleached everything.
+- Sky light is now kept at 0.18–0.48, with a stronger sun at 4.6.
+- Shadow-map caching was not adopted, because moving people and vehicles need live shadows.
+
+The original plan for this phase follows.
 1. **Sky environment lighting.** Render our `Sky` into an environment map with `PMREMGenerator` whenever the hour changes by more than about 0.1 h, and set `scene.environment`. Drop the hemisphere light to about 0.06–0.12 and raise the sun to about 4.5–5.5. Retune exposure per time of day.
 2. **Real solar position** for Uran's latitude and the season: proper azimuth and elevation instead of the current arc.
 3. **A believable palette.** In the worker, sample the Sentinel-2 colour at each roof's centroid and blend it 60/40 with a muted palette:

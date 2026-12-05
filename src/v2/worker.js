@@ -3,9 +3,14 @@ import { ShapeUtils, Vector2 } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/
 
 let HF = null, W = 0, HALF = 0, RES = 10;
 const srgb = (h) => { const c = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return c; };
-const WALLS = [0xe9c46a, 0xf4a261, 0x8ecae6, 0xe76f51, 0xf6bd60, 0x84a59d, 0xf28482, 0xcdb4db, 0xbde0fe, 0xffd6a5, 0xd9d2c3, 0xc8c3b8, 0xb8c4a8, 0xe8dcc0, 0xa9c3d6].map(srgb);
+// Konkan town palette: lime-wash whites, creams, dusty yellows, faded greens and blues, bare concrete; dulled by dust and monsoons
+const WALLS = [0xece6d8, 0xe6dcc4, 0xe0d2a8, 0xd6c18e, 0xcdd3b8, 0xb2c4ae, 0xc6d0d4, 0xa9c4c0, 0xe0c9bb, 0xd8b39a, 0xbdb8ae, 0xd9d2c3, 0xc9c2b2, 0xe8dcc0, 0xeee8dc, 0xd4cdb9].map(srgb);
 const BIG = [0xd9d2c3, 0xc8c3b8, 0xe8e2d4, 0xb9b4a8, 0xcfc7b5].map(srgb);
-const TILE = [0xa8472a, 0xb5532f, 0x9b3f26].map(srgb), TIN = [0x8a4a35, 0x6f7d86, 0x3c5a7a, 0x9a9a96, 0x7c6a58].map(srgb), FLAT = [0x9a9690, 0xa8a49c, 0x8c8984, 0xb0aca4].map(srgb);
+const TILE = [0x9c5a3c, 0x8a4e36, 0xa8684a].map(srgb), TIN = [0x8e9296, 0x7a5a44, 0x9a9a96, 0x5d7486, 0x6e6a62].map(srgb), FLAT = [0x9a958c, 0xa39d92, 0x8f8a82, 0xb0aa9e].map(srgb);
+let SAT = null;
+// average satellite colour (linear) around a point, slightly lifted: real roofs read darker in 10 m imagery
+const satAt = (x, z) => { if (!SAT) return null; const u = (x + HALF) / (2 * HALF), v = (z + HALF) / (2 * HALF), i0 = Math.floor(u * SAT.w), j0 = Math.floor(v * SAT.h); let r = 0, g = 0, b = 0, n = 0; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { if (i < 0 || j < 0 || i >= SAT.w || j >= SAT.h) continue; const k = (j * SAT.w + i) * 4; r += SAT.data[k]; g += SAT.data[k + 1]; b += SAT.data[k + 2]; n++; } if (!n) return null; return srgb(((Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n))).map((c) => Math.min(1, c * 1.15)); };
+const mixC = (a, b, k) => (b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : a);
 const ROAD_COL = { asphalt: srgb(0x4a4a4e), res: srgb(0x6f675c), dirt: srgb(0x8d7e64), foot: srgb(0xa89880) };
 
 function groundH(x, z) {
@@ -45,7 +50,7 @@ function build(buf, ox, oz) {
     cx /= nV; cz /= nV; if (base < -0.2) continue; // standing in the sea: skip
     const seed = hash(pts[0][0], pts[0][1]), area = Math.abs(A2) / 2;
     const wallH = floors * 3.1 + 0.5, top = base + wallH, y0 = base - 1.2;
-    const wc = (floors >= 4 || area > 500 ? BIG : WALLS)[Math.floor(seed * 977) % (floors >= 4 || area > 500 ? BIG.length : WALLS.length)];
+    const dust = 0.7 + 0.2 * hash(seed * 91, 3.7), wc0 = (floors >= 4 || area > 500 ? BIG : WALLS)[Math.floor(seed * 977) % (floors >= 4 || area > 500 ? BIG.length : WALLS.length)], wc = wc0.map((c) => c * dust), sat = satAt(cx, cz);
     for (let i = 0; i < nV; i++) {
       const p = pts[i], q = pts[(i + 1) % nV], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.15) continue;
       const nx = A2 > 0 ? dz / L : -dz / L, nz = A2 > 0 ? -dx / L : dx / L;
@@ -63,7 +68,7 @@ function build(buf, ox, oz) {
       if (area / rect > 0.78 && Math.min(a1 - a0, b1 - b0) > 2.2) {
         pitched = true; rec.pitched = true; const ov = 0.35; a0 -= ov; a1 += ov; b0 -= ov; b1 += ov;
         const sh = Math.min(a1 - a0, b1 - b0), ridgeAlongA = (a1 - a0) >= (b1 - b0);
-        const rh = Math.min(2.6, sh * (roofKind === 3 ? 0.12 : 0.3)), col = (roofKind === 3 ? TIN : roofKind === 2 ? TILE : (seed < 0.5 ? TILE : TIN))[Math.floor(seed * 313) % 3];
+        const rh = Math.min(2.6, sh * (roofKind === 3 ? 0.12 : 0.3)), col = mixC((roofKind === 3 ? TIN : roofKind === 2 ? TILE : (seed < 0.5 ? TILE : TIN))[Math.floor(seed * 313) % 3], sat, 0.45);
         const W3 = (a, b, h) => [a * ux + b * vx, h, a * uz + b * vz];
         const cA = (a0 + a1) / 2, cB = (b0 + b1) / 2, ctr = [cx, top - 1, cz];
         // eave corners
@@ -83,7 +88,7 @@ function build(buf, ox, oz) {
       }
     }
     if (!pitched) {
-      const col = FLAT[Math.floor(seed * 211) % FLAT.length];
+      const col = mixC(FLAT[Math.floor(seed * 211) % FLAT.length], sat, 0.55);
       const idx = ShapeUtils.triangulateShape(pts.map((p) => new Vector2(p[0], p[1])), []);
       for (const t of idx) tri([pts[t[0]][0], top, pts[t[0]][1]], [pts[t[1]][0], top, pts[t[1]][1]], [pts[t[2]][0], top, pts[t[2]][1]], 0, 1, 0, col, base, seed, 0);
       // parapet ring (thin, 0.45 m) on bigger flat roofs
@@ -196,7 +201,7 @@ function makeProps(ox, oz, bl, segs, roadLines) {
 
 self.onmessage = (ev) => {
   const m = ev.data;
-  if (m.type === 'init') { HF = m.hf; W = m.w; HALF = m.half; RES = m.res; MK = m.mk; self.postMessage({ type: 'ready' }); return; }
+  if (m.type === 'init') { HF = m.hf; W = m.w; HALF = m.half; RES = m.res; MK = m.mk; SAT = m.sat || null; self.postMessage({ type: 'ready' }); return; }
   if (m.type === 'tile') {
     try {
       const out = build(m.buf, m.ox, m.oz);

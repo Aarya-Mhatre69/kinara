@@ -33,6 +33,7 @@ progress(0.08, 'Decoding height, masks and AO…');
 const [hp, mk, aoP] = await Promise.all(['height.png', 'masks.png', 'ao.png'].map(async (f) => decodePNG(await (await fetch(BASE + f)).arrayBuffer())));
 const satTex = await new THREE.TextureLoader().loadAsync(BASE + man.sat);
 satTex.colorSpace = THREE.SRGBColorSpace; satTex.flipY = false; satTex.anisotropy = 8; satTex.generateMipmaps = true; satTex.minFilter = THREE.LinearMipmapLinearFilter; satTex.wrapS = satTex.wrapT = THREE.ClampToEdgeWrapping;
+const satPix = (() => { const im = satTex.image, cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0); return { w: im.width, h: im.height, data: g.getImageData(0, 0, im.width, im.height).data }; })(); // roof tones come from the satellite
 const maskTex = new THREE.DataTexture(mk.data, mk.w, mk.h, THREE.RGBAFormat); maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.wrapS = maskTex.wrapT = THREE.ClampToEdgeWrapping; maskTex.needsUpdate = true;
 const aoTex = new THREE.DataTexture(aoP.data, aoP.w, aoP.h, THREE.RedFormat); aoTex.magFilter = aoTex.minFilter = THREE.LinearFilter; aoTex.wrapS = aoTex.wrapT = THREE.ClampToEdgeWrapping; aoTex.needsUpdate = true;
 progress(0.15, 'Building heightfield…');
@@ -93,7 +94,19 @@ const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.
 Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 1, far: 1600 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
 scene.add(sun, sun.target);
 const moon = new THREE.DirectionalLight(0x6f8cff, 0.2); moon.position.set(500, 800, -300); scene.add(moon);
-const hemi = new THREE.HemisphereLight(0x9ec3ff, 0x4a3d2e, 0.8); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0x9ec3ff, 0x4a3d2e, 0.1); scene.add(hemi);
+// Image-based light: the live sky is rendered into an environment map, so shade takes the sky's colour and glass/metal reflect it.
+const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), envSky = new Sky(); envSky.material = sky.material; envSky.scale.setScalar(1000); envScene.add(envSky);
+const envGround = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3b3a33, side: THREE.BackSide, toneMapped: false, fog: false })); envScene.add(envGround);
+let envRT = null, envKey = '', envT = 0;
+function updateEnvMap(dt, force) { if (!force && (envT -= dt) > 0) return; envT = 0.5; const k = [env.sunDir.x, env.sunDir.y, env.sunDir.z, wx.cloud, wx.mist].map((v) => v.toFixed(2)).join(); if (k === envKey) return; envKey = k; const rt = pmrem.fromScene(envScene, 0, 0.1, 2000); envRT?.dispose(); envRT = rt; scene.environment = rt.texture; }
+// Real sun path for Uran's latitude; the season picks the day of the year (winter sun stays lower and further south).
+const LAT = ((man.origin?.lat ?? 18.885) * Math.PI) / 180, DOY = { winter: 349, summer: 121, monsoon: 196 };
+const todayDOY = Math.floor((Date.now() - Date.UTC(new Date().getFullYear(), 0, 0)) / 864e5);
+const decl = () => ((23.44 * Math.PI) / 180) * Math.sin((2 * Math.PI * (284 + (wx.seasonMode && wx.seasonMode !== 'auto' ? DOY[wx.season] : todayDOY))) / 365);
+function solarDir(h, out) { const d = decl(), H = ((h - 12) * 15 * Math.PI) / 180, se = Math.sin(LAT) * Math.sin(d) + Math.cos(LAT) * Math.cos(d) * Math.cos(H), el = Math.asin(se); let az = Math.acos(clamp((Math.sin(d) - se * Math.sin(LAT)) / (Math.cos(el) * Math.cos(LAT) + 1e-6), -1, 1)); if (H > 0) az = 2 * Math.PI - az; return out.set(Math.cos(el) * Math.sin(az), se, -Math.cos(el) * Math.cos(az)); }
+function sunTimes() { const d = decl(), w = (Math.acos(clamp(-Math.tan(LAT) * Math.tan(d), -1, 1)) * 180) / Math.PI / 15; return { rise: 12 - w, set: 12 + w }; }
+const _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _ss = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
 const stars = (() => { const g = new THREE.BufferGeometry(), p = []; for (let i = 0; i < 2000; i++) { const u = Math.random() * 6.283, v = Math.acos(Math.random() * 0.95 + 0.05), r = 20000; p.push(Math.cos(u) * Math.sin(v) * r, Math.cos(v) * r, Math.sin(u) * Math.sin(v) * r); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.8, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(m); return m; })();
 const nightU = { value: 0 }, env = { hour: 17.5, sunDir: new THREE.Vector3(), sunCol: new THREE.Color() };
 const wx = { cloud: 0.1, rain: 0, mist: 0, flash: 0, wet: 0, wind: 0.3, day: 1, mode: 'auto', state: 'clear', label: 'Clear' }; // shared weather state (see weather.js)
@@ -195,16 +208,18 @@ const waterMat = new THREE.ShaderMaterial({
 // ───────── environment ─────────
 const lampMats = [];
 function updateEnvironment(hour) {
-  env.hour = hour; const a = ((hour - 6) / 12) * Math.PI;
-  env.sunDir.set(Math.cos(a), Math.sin(a) * 0.92, -0.3).normalize(); // rises in the east (+x), sets over the sea (-x)
+  env.hour = hour; solarDir(hour, env.sunDir);
   const elev = env.sunDir.y, day = smooth(-0.05, 0.25, elev), gold = Math.exp(-(((elev - 0.08) / 0.16) ** 2)), night = 1 - day; nightU.value = night;
   wx.day = day; const cl = wx.cloud;
   su.sunPosition.value.copy(env.sunDir); su.rayleigh.value = (lerp(0.3, 2.0, day) + gold * 1.2) * (1 - 0.45 * cl); su.turbidity.value = 6 + cl * 10; su.mieCoefficient.value = 0.005 + cl * 0.02;
   const fog = new THREE.Color().copy(nightFog).lerp(dayFog, day).lerp(goldFog, gold * 0.75 * day * (1 - cl * 0.7));
   fog.lerp(new THREE.Color(0.42, 0.46, 0.5).multiplyScalar(0.25 + 0.75 * day), cl * 0.5 + wx.mist * 0.3).addScalar(wx.flash * 0.3); scene.fog.color.copy(fog);
-  env.sunCol.copy(sunWhite).lerp(sunOrange, gold); sun.color.copy(env.sunCol); sun.intensity = 3.4 * smooth(-0.02, 0.2, elev) * (1 - 0.72 * cl);
-  sun.position.copy(controls.target).addScaledVector(env.sunDir, 600); sun.target.position.copy(controls.target);
-  moon.intensity = 0.3 * night * (1 - 0.6 * cl); hemi.intensity = (lerp(0.2, 0.85, day) + gold * 0.35) * (1 - 0.2 * cl) + wx.flash * 2.5; renderer.toneMappingExposure = lerp(0.75, 0.95, day);
+  env.sunCol.copy(sunWhite).lerp(sunOrange, gold); sun.color.copy(env.sunCol); sun.intensity = 4.6 * smooth(-0.02, 0.2, elev) * (1 - 0.72 * cl);
+  { // shadow camera snapped to its own texel grid, so shadow edges stay still while the camera moves
+    const sc = sun.shadow.camera, tx = (sc.right - sc.left) / sun.shadow.mapSize.x, p = controls.target;
+    if (Math.abs(env.sunDir.y) < 0.995) { _sr.crossVectors(env.sunDir, _Y).normalize(); _su.crossVectors(_sr, env.sunDir).normalize(); _ss.set(0, 0, 0).addScaledVector(_sr, Math.round(p.dot(_sr) / tx) * tx).addScaledVector(_su, Math.round(p.dot(_su) / tx) * tx).addScaledVector(env.sunDir, p.dot(env.sunDir)); } else _ss.copy(p);
+    sun.target.position.copy(_ss); sun.position.copy(_ss).addScaledVector(env.sunDir, 600); }
+  moon.intensity = 0.3 * night * (1 - 0.6 * cl); hemi.intensity = (lerp(0.05, 0.14, day) + gold * 0.06) * (1 - 0.2 * cl) + wx.flash * 2.5; scene.environmentIntensity = lerp(0.18, 0.48, day) * (1 - 0.15 * cl) + night * 0.12; envGround.material.color.setRGB(0.23, 0.22, 0.19).multiplyScalar(0.15 + 0.85 * day); renderer.toneMappingExposure = lerp(0.78, 0.9, day);
   stars.material.opacity = clamp(night * 1.3 - 0.3, 0, 1) * (1 - cl);
   const u = waterMat.uniforms; u.uSunDir.value.copy(env.sunDir); u.uSunCol.value.copy(env.sunCol).multiplyScalar(smooth(-0.02, 0.15, elev) * (1 - 0.85 * cl));
   u.uHorizon.value.copy(fog); u.uZenith.value.setRGB(0.12, 0.3, 0.6).multiplyScalar(day * 0.8 + 0.03); u.uFogColor.value.copy(fog); u.uLight.value = lerp(0.25, 1, day);
@@ -305,7 +320,7 @@ const finished = new Promise((resolve) => {
       if (m.error) console.error('tile', m.id, m.error); else addTile(w.cur, m);
       done++; progress(0.2 + 0.8 * (done / tiles.length), `Building tiles ${done}/${tiles.length}…`); if (done >= tiles.length) resolve(); else pump(w);
     };
-    w.postMessage({ type: 'init', hf: HF.slice(), w: GW, half: HALF, res: RES, mk: mk.data.slice() });
+    w.postMessage({ type: 'init', hf: HF.slice(), w: GW, half: HALF, res: RES, mk: mk.data.slice(), sat: satPix });
   }
 });
 
@@ -343,9 +358,11 @@ let tween = null;
 function fly(p, t) { tween = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(p[0], gy(p[0], p[2]) + p[1], p[2]), t1: new THREE.Vector3(t[0], gy(t[0], t[2]) + t[1], t[2]) }; }
 views.forEach(([n, p, t]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => fly(p, t); $('#views').appendChild(b); });
 camera.position.set(town.x + 700, 420, town.z + 800); controls.target.set(town.x, 0, town.z);
-let hour = 17.5, paused = false;
+let hour = Math.round((sunTimes().set - 0.6) * 20) / 20, // open on golden hour, whatever the date
+  _hour0 = 0, paused = false;
 $('#time').oninput = (e) => { hour = +e.target.value; };
-document.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => { hour = +b.dataset.h; $('#time').value = hour; }));
+const presetHours = () => { const t = sunTimes(); return { Sunrise: t.rise + 0.2, Midday: 12.4, 'Golden hour': t.set - 0.6, Night: t.set + 2.6 }; };
+document.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => { const p = presetHours()[b.textContent.trim()]; hour = p ?? +b.dataset.h; $('#time').value = hour; }));
 $('#pause').onclick = () => { paused = !paused; $('#pause').textContent = paused ? '▶' : '⏸'; };
 $('#tbld').onclick = (e) => { e.target.classList.toggle('on'); bMeshes.forEach((m) => (m.visible = e.target.classList.contains('on'))); };
 $('#troad').onclick = (e) => { e.target.classList.toggle('on'); rMeshes.forEach((m) => (m.visible = e.target.classList.contains('on'))); };
@@ -468,8 +485,8 @@ function frame(now) {
     controls.update();
     { const gy = groundH(controls.target.x, controls.target.z), dy = life?.isFollowing() ? 0 : (gy - controls.target.y) * 0.1; if (Math.abs(dy) > 0.002) { controls.target.y += dy; camera.position.y += dy; } const cg = groundH(camera.position.x, camera.position.z) + 2; if (camera.position.y < cg) camera.position.y = cg; }
   }
-  { camera.getWorldPosition(_cw); if (reduce) wx.flash = Math.min(wx.flash, 0.12); const fd = ((0.0007 * (1 + wx.mist * 3.5 + wx.rain * 1.1 + wx.cloud * 0.25)) / (1 + Math.max(0, _cw.y - 60) / 200)) * (wx.haze || 1); wetU.value = wx.wet; scene.fog.density = fd; waterMat.uniforms.uFogDensity.value = fd; }
-  updateEnvironment(hour); waterMat.uniforms.uTime.value = tAcc; tideNow = 0.5 * Math.sin(tAcc * 0.05); waterMat.uniforms.uTide.value = tideNow; tAccG = tAcc;
+  { camera.getWorldPosition(_cw); if (reduce) wx.flash = Math.min(wx.flash, 0.12); const fd = ((0.00052 * (1 + wx.mist * 3.5 + wx.rain * 1.1 + wx.cloud * 0.25)) / (1 + Math.max(0, _cw.y - 60) / 200)) * (wx.haze || 1); wetU.value = wx.wet; scene.fog.density = fd; waterMat.uniforms.uFogDensity.value = fd; }
+  updateEnvironment(hour); updateEnvMap(dt); waterMat.uniforms.uTime.value = tAcc; tideNow = 0.5 * Math.sin(tAcc * 0.05); waterMat.uniforms.uTide.value = tideNow; tAccG = tAcc;
   { const nt = 1 - smooth(-0.05, 0.25, env.sunDir.y); for (const m of lampMats) m.emissiveIntensity = nt * 3.2; }
   cullProps(dt); animateCoast(dt); weather?.update(dt); life?.update(dt); fauna?.update(dt); rail?.update(dt); festival?.update(dt);
   if ((moodT -= dt) <= 0) { moodT = 1; soundRef?.setMood(hour, wx.rain); }
@@ -519,7 +536,7 @@ try {
   const clickSeg = (sel) => document.querySelector(sel)?.click();
   let holdTimer = null;
   const holdLight = (h) => { hour = h; $('#time').value = h; const prev = document.querySelector('#speedseg .on')?.dataset.s ?? '0.008'; clickSeg('#speedseg [data-s="0"]'); clearTimeout(holdTimer); toast('The light will hold for a few minutes…'); holdTimer = setTimeout(() => clickSeg(`#speedseg [data-s="${prev === '0' ? '0.008' : prev}"]`), 240000); };
-  $('#bsunrise').onclick = () => holdLight(6.25); $('#bsunset').onclick = () => holdLight(17.85);
+  $('#bsunrise').onclick = () => holdLight(sunTimes().rise + 0.12); $('#bsunset').onclick = () => holdLight(sunTimes().set - 0.25);
   const placeName = () => { const t = controls.target; let b = null, bd = 1e9; for (const p of namedPois) { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < bd) { bd = d; b = p; } } return b && bd < 250 ? b.n : 'Uran coast'; };
   async function photo() {
     for (const id of ['people', 'settings']) { $('#' + id).hidden = true; } document.body.classList.add('photo'); await new Promise((r) => setTimeout(r, 180));
