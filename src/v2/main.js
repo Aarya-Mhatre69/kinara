@@ -111,7 +111,7 @@ const stars = (() => { const g = new THREE.BufferGeometry(), p = []; for (let i 
 const nightU = { value: 0 }, env = { hour: 17.5, sunDir: new THREE.Vector3(), sunCol: new THREE.Color() };
 const wx = { cloud: 0.1, rain: 0, mist: 0, flash: 0, wet: 0, wind: 0.3, day: 1, mode: 'auto', state: 'clear', label: 'Clear' }; // shared weather state (see weather.js)
 const wetU = { value: 0 };
-const nightFog = new THREE.Color(0x070b16), dayFog = new THREE.Color(0xa8c4da), goldFog = new THREE.Color(0xf0a06a), sunWhite = new THREE.Color(1, 0.96, 0.9), sunOrange = new THREE.Color(1, 0.55, 0.25);
+const nightFog = new THREE.Color(0x070b16), dayFog = new THREE.Color(0x9fb8cc), goldFog = new THREE.Color(0xf0a06a), sunWhite = new THREE.Color(1, 0.96, 0.9), sunOrange = new THREE.Color(1, 0.55, 0.25);
 
 // ───────── terrain ─────────
 const GLSL_NOISE = /* glsl */`
@@ -211,7 +211,7 @@ function updateEnvironment(hour) {
   env.hour = hour; solarDir(hour, env.sunDir);
   const elev = env.sunDir.y, day = smooth(-0.05, 0.25, elev), gold = Math.exp(-(((elev - 0.08) / 0.16) ** 2)), night = 1 - day; nightU.value = night;
   wx.day = day; const cl = wx.cloud;
-  su.sunPosition.value.copy(env.sunDir); su.rayleigh.value = (lerp(0.3, 2.0, day) + gold * 1.2) * (1 - 0.45 * cl); su.turbidity.value = 6 + cl * 10; su.mieCoefficient.value = 0.005 + cl * 0.02;
+  su.sunPosition.value.copy(env.sunDir); su.rayleigh.value = (lerp(0.3, 2.0, day) + gold * 1.2) * (1 - 0.45 * cl); su.turbidity.value = 3.4 + cl * 10; su.mieCoefficient.value = 0.005 + cl * 0.02;
   const fog = new THREE.Color().copy(nightFog).lerp(dayFog, day).lerp(goldFog, gold * 0.75 * day * (1 - cl * 0.7));
   fog.lerp(new THREE.Color(0.42, 0.46, 0.5).multiplyScalar(0.25 + 0.75 * day), cl * 0.5 + wx.mist * 0.3).addScalar(wx.flash * 0.3); scene.fog.color.copy(fog);
   env.sunCol.copy(sunWhite).lerp(sunOrange, gold); sun.color.copy(env.sunCol); sun.intensity = 4.6 * smooth(-0.02, 0.2, elev) * (1 - 0.72 * cl);
@@ -219,7 +219,7 @@ function updateEnvironment(hour) {
     const sc = sun.shadow.camera, tx = (sc.right - sc.left) / sun.shadow.mapSize.x, p = controls.target;
     if (Math.abs(env.sunDir.y) < 0.995) { _sr.crossVectors(env.sunDir, _Y).normalize(); _su.crossVectors(_sr, env.sunDir).normalize(); _ss.set(0, 0, 0).addScaledVector(_sr, Math.round(p.dot(_sr) / tx) * tx).addScaledVector(_su, Math.round(p.dot(_su) / tx) * tx).addScaledVector(env.sunDir, p.dot(env.sunDir)); } else _ss.copy(p);
     sun.target.position.copy(_ss); sun.position.copy(_ss).addScaledVector(env.sunDir, 600); }
-  moon.intensity = 0.3 * night * (1 - 0.6 * cl); hemi.intensity = (lerp(0.05, 0.14, day) + gold * 0.06) * (1 - 0.2 * cl) + wx.flash * 2.5; scene.environmentIntensity = lerp(0.18, 0.48, day) * (1 - 0.15 * cl) + night * 0.12; envGround.material.color.setRGB(0.23, 0.22, 0.19).multiplyScalar(0.15 + 0.85 * day); renderer.toneMappingExposure = lerp(0.78, 0.9, day);
+  moon.intensity = 0.3 * night * (1 - 0.6 * cl); hemi.intensity = (lerp(0.05, 0.14, day) + gold * 0.06) * (1 - 0.2 * cl) + wx.flash * 2.5; scene.environmentIntensity = lerp(0.16, 0.34, day) * (1 - 0.15 * cl) + night * 0.12; envGround.material.color.setRGB(0.23, 0.22, 0.19).multiplyScalar(0.15 + 0.85 * day); renderer.toneMappingExposure = lerp(0.78, 0.9, day) - 0.13 * smooth(0.35, 0.85, elev); // high sun: less exposure, so midday isn't bleached
   stars.material.opacity = clamp(night * 1.3 - 0.3, 0, 1) * (1 - cl);
   const u = waterMat.uniforms; u.uSunDir.value.copy(env.sunDir); u.uSunCol.value.copy(env.sunCol).multiplyScalar(smooth(-0.02, 0.15, elev) * (1 - 0.85 * cl));
   u.uHorizon.value.copy(fog); u.uZenith.value.setRGB(0.12, 0.3, 0.6).multiplyScalar(day * 0.8 + 0.03); u.uFogColor.value.copy(fog); u.uLight.value = lerp(0.25, 1, day);
@@ -229,20 +229,107 @@ function updateEnvironment(hour) {
 // ───────── buildings / roads materials ─────────
 const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 bMat.onBeforeCompile = (sh) => {
+  // Facades (our own procedural shader, in the spirit of Mumbai 3D's): per-type window grids with windows set back into the wall
+  // (a parallax offset shows the reveals and the room behind), grills, curtains, balconies with washing, shop shutters and
+  // signboards, doors, concrete sunshades, slab lines, repaint patches, monsoon streaks and grime. Detail fades out with distance.
   sh.uniforms.uNight = nightU;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aInfo; varying vec3 vInfo; varying vec3 vWP; varying vec3 vWN;')
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo; varying vec4 vInfo; varying vec3 vWP; varying vec3 vWN;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=aInfo; vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normalize(mat3(modelMatrix)*objectNormal);');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uNight; varying vec3 vInfo; varying vec3 vWP; varying vec3 vWN;\n${GLSL_NOISE}`)
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (vInfo.z>.5) {
-        float u=dot(vWP.xz,vec2(-vWN.z,vWN.x))/3.2; float v=(vWP.y-vInfo.x)/3.1;
-        vec2 f=vec2(fract(u),fract(v)); vec2 id=vec2(floor(u),floor(v))+vInfo.y*41.;
-        float win=step(.2,f.x)*step(f.x,.68)*step(.34,f.y)*step(f.y,.8)*step(0.,v);
-        float on=step(.58,h21(id)); float tv=step(.9,h21(id+7.));
-        diffuseColor.rgb*=mix(.74,1.,smoothstep(0.,2.8,vWP.y-vInfo.x+1.2))*(.93+.1*h21(floor(vWP.xz*.5)));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.1,.13),win*(1.-uNight*on)*.9);
-        totalEmissiveRadiance+=win*on*uNight*mix(vec3(1.,.7,.34),vec3(.45,.65,1.),tv)*0.85;
-      }`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uNight; varying vec4 vInfo; varying vec3 vWP; varying vec3 vWN;
+${GLSL_NOISE}
+float rectAA(vec2 p, vec2 lo, vec2 hi, vec2 w){ vec2 a = smoothstep(lo - w, lo + w, p) * (1. - smoothstep(hi - w, hi + w, p)); return a.x * a.y; }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float gGlass = 0.; vec3 gEmit = vec3(0.);
+      if (vInfo.z > .5) {
+        float ty = floor(vInfo.z - .5), seed = vInfo.y, H = vInfo.w;
+        vec3 Nw = normalize(vWN), Tw = normalize(vec3(-Nw.z, 0., Nw.x) + 1e-5);
+        float u = dot(vWP.xz, Tw.xz), v = vWP.y - vInfo.x;
+        vec3 Vd = normalize(vWP - cameraPosition);
+        float ndv = max(-dot(Vd, Nw), .08), vt = dot(Vd, Tw), vb = Vd.y;
+        vec3 base = diffuseColor.rgb;
+        float age = h21(vec2(seed * 17.1, 3.3));
+        float fh = 3.1, bay = 3.2, depth = .18, balc = 0., shop = 0., grill = 0.;
+        vec2 lo = vec2(.28, .32), hi = vec2(.72, .80);
+        if (ty < .5) { bay = 2.6; lo = vec2(.36, .38); hi = vec2(.64, .72); }                         // hut / shed: small windows
+        else if (ty < 1.5) { bay = 3.0; grill = 1.; }                                                   // village house: barred windows
+        else if (ty < 2.5) { bay = 3.0; grill = 1.; shop = 1.; }                                        // shop-house: shutter + signboard below
+        else if (ty < 3.5) { bay = 3.4; balc = .32; lo = vec2(.22, .30); hi = vec2(.78, .82); depth = .22; } // apartment block
+        else { bay = 5.5; fh = 3.8; lo = vec2(.08, .42); hi = vec2(.92, .82); depth = .12; }            // school / hall / works: ribbon windows
+        vec2 cell = vec2(u / bay, v / fh), id = floor(cell), f = fract(cell), fw = fwidth(cell);
+        float fine = 1. - smoothstep(.035, .07, max(fw.x, fw.y));                                             // small patterns only up close (no shimmer)
+        float fade = 1. - smoothstep(.25, .7, max(fw.x, fw.y));
+        float floors = max(1., floor((H - .4) / fh));
+        float valid = step(0., v) * step(id.y, floors - .5) * step(v, H - .6);
+        float colH = h21(vec2(id.x, seed * 31.)), colH2 = h21(vec2(id.x * 1.7 + 3., seed * 13.)), wh = h21(id + seed * 41.);
+        float isBalc = step(colH, balc) * step(.5, id.y);
+        float isShop = shop * step(id.y, .5);
+        float isDoor = (1. - shop) * step(id.y, .5) * step(h21(vec2(id.x * 3.1, seed)), .22) * step(ty, 2.5);
+        if (isBalc > .5) { lo = vec2(.06, .0); hi = vec2(.94, .96); depth = 1.2; }
+        if (isShop > .5) { lo = vec2(.06, .0); hi = vec2(.94, .78); depth = .25; }
+        if (isDoor > .5) { lo = vec2(.34, .0); hi = vec2(.66, .78); depth = .15; }
+        float blank = step(colH2, ty < 1.5 ? .35 : .12) * (1. - isShop) * (1. - isDoor);
+        vec2 off = clamp(vec2(vt, vb) / ndv * depth / vec2(bay, fh), -2., 2.), fg = f + off;
+        float open = rectAA(f, lo, hi, fw * .75) * valid * (1. - blank);
+        float back = rectAA(fg, lo, hi, fw * .75);
+
+        // the wall itself
+        vec3 wall = base;
+        wall *= 1. - .12 * (1. - smoothstep(0., .06, f.y)) * step(.5, id.y) * fade;                           // floor-slab line
+        wall *= .92 + .16 * h21(floor(vec2(u / 7. + seed * 9., v / 8.)));                                       // repainted patches that never quite match
+        wall *= .93 + .10 * vn(vec2(u * .45 + seed * 7., v * .4));                                              // plaster
+        float streak = vn(vec2(u * 1.3 + seed * 5., v * .06));
+        float runs = smoothstep(.45, .9, streak) * (smoothstep(H, H - 9., v) * .8 + (1. - smoothstep(0., .45, f.y)) * .5 * step(.5, id.y));
+        wall = mix(wall, wall * vec3(.62, .68, .60), clamp(runs * (.35 + .65 * age), 0., 1.) * .55);           // green-black monsoon streaks
+        wall *= mix(.68, 1., smoothstep(0., 1.4, v));                                                           // splash grime at the foot
+        float chajja = (1. - blank) * step(hi.y, f.y) * (1. - smoothstep(hi.y + .02, hi.y + .12, f.y)) * step(lo.x - .08, f.x) * step(f.x, hi.x + .08) * valid * step(isShop + isBalc + isDoor, .5);
+        wall *= 1. - .38 * chajja * fade;                                                                       // concrete sunshade over each window
+        if (isShop > .5) {
+          vec3 sc = mix(vec3(.62, .18, .13), vec3(.13, .30, .52), h21(vec2(seed, 4.))); sc = mix(sc, vec3(.75, .58, .16), step(.66, h21(vec2(seed, 9.))));
+          float sb = step(.80, f.y) * step(f.y, .97), letters = step(.5, h21(floor(vec2(u * 1.7, f.y * 24.)))) * step(.85, f.y) * step(f.y, .92) * fine;
+          wall = mix(wall, sc * (.8 + .2 * age), sb * .9); wall = mix(wall, vec3(.92, .9, .84), sb * letters * .75 * fade);  // a dusty painted signboard
+        }
+
+        // what sits behind the opening
+        vec3 inner; float lit = step(.62, wh);
+        if (isShop > .5) {
+          float up = step(.45, h21(vec2(id.x * 2.3, seed)));
+          vec3 shut = mix(vec3(.45, .47, .48), vec3(.30, .42, .50), step(.6, h21(vec2(seed, 2.)))) * (.82 + .18 * mix(.5, step(.5, fract(fg.y * 14.)), fine));
+          inner = mix(shut, vec3(.10, .09, .07) + vec3(.45, .38, .26) * lit, up);                               // rolling shutter, or the shop open inside
+        } else if (isBalc > .5) {
+          inner = mix(base * .55, vec3(.07, .09, .11), rectAA(fg, vec2(.25, 0.), vec2(.75, .82), fw));          // back wall with a glazed door
+        } else if (isDoor > .5) {
+          inner = mix(vec3(.32, .20, .12), vec3(.22, .28, .30), step(.5, h21(vec2(seed, 7.)))) * (.8 + .2 * step(.5, fract(fg.x * 4.)));
+        } else {
+          float cur = step(.55, h21(id * 1.3 + seed));
+          inner = mix(vec3(.05, .07, .09), mix(vec3(.55, .45, .35), vec3(.35, .45, .55), h21(id + 2.)) * .5, cur * .8);  // dark room, or curtains
+          inner = mix(inner, vec3(.16, .2, .24), step(.8, wh) * (1. - cur) * .6);                               // some panes catch the sky
+          gGlass = 1.;
+        }
+        vec3 reveal = wall * (fg.y < lo.y ? .9 : fg.y > hi.y ? .45 : .62);                                       // sill, soffit, jambs
+        vec3 rec = mix(reveal, inner, back);
+        if (isShop + isBalc + isDoor < .5) {
+          float frame = 1. - rectAA(f, lo + .025, hi - .025, fw);
+          float bars = grill * step(.86, fract((f.x - lo.x) / (hi.x - lo.x) * 6.)) * fine;
+          rec = mix(rec, vec3(.17, .19, .19), clamp(frame + bars, 0., 1.) * .8);                               // frame and window bars
+        }
+        if (isBalc > .5) {
+          float rail = step(f.y, .36), post = step(.86, fract(f.x * 14.)) * fine;
+          rec = mix(rec, base * .85, rail * (.6 + .4 * post));                                                   // balcony parapet and railing
+          float wash = step(.36, f.y) * step(f.y, .56) * step(.68, h21(floor(vec2(f.x * 7., id.y)) + seed));
+          rec = mix(rec, mix(vec3(.80, .22, .25), vec3(.20, .40, .75), h21(id + 5.)), wash * .8);                // clothes drying
+        }
+        float o = open * fade;
+        vec3 col = mix(wall, rec, o);
+        float meanOpen = (hi.x - lo.x) * (hi.y - lo.y) * .7;
+        col = mix(mix(wall, wall * .58, meanOpen * valid), col, fade);                                           // far away: just the facade's average tone
+        diffuseColor.rgb = col;
+        float onN = step(.55, h21(id + seed * 7. + 1.));
+        gEmit = o * back * onN * uNight * step(.5, gGlass + isShop + isBalc) * mix(vec3(1., .72, .38), vec3(.55, .7, 1.), step(.85, h21(id + 9.))) * .9;
+        gGlass *= o * back;
+      }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, .36, gGlass * .8);')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += gEmit;');
 };
 const rMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 rMat.onBeforeCompile = (sh) => {
@@ -301,7 +388,7 @@ function pump(w) {
 function addTile(t, res) {
   const cx = t.ox + 500, cz = t.oz + 500;
   if (res.b.pos.length) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(res.b.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(res.b.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(res.b.col, 3)); g.setAttribute('aInfo', new THREE.BufferAttribute(res.b.inf, 3));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(res.b.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(res.b.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(res.b.col, 3)); g.setAttribute('aInfo', new THREE.BufferAttribute(res.b.inf, 4));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 30, cz), 760); const m = new THREE.Mesh(g, bMat); m.castShadow = true; m.receiveShadow = true; scene.add(m); bMeshes.push(m);
   }
   if (res.r.pos.length) {

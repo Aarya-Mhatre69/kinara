@@ -13,6 +13,8 @@ await ev(`(async()=>{await document.fonts.ready;document.body.classList.add('pho
 const V = {
   town: `(()=>{const v=window.v2,t=v.town,y=v.groundH(t.x,t.z);v.setHour(16.9);v.camera.position.set(t.x+170,y+150,t.z+210);v.controls.target.set(t.x,y,t.z);return 1})()`,
   street: `(()=>{const v=window.v2,m=v.life.hubs.find(h=>h.pois.market).pois.market.c,y=v.groundH(m[0],m[1]);v.setHour(10.5);v.camera.position.set(m[0]-34,y+19,m[1]+46);v.controls.target.set(m[0],y+1,m[1]);return 1})()`,
+  facade: `(()=>{const v=window.v2,m=v.life.hubs.find(h=>h.pois.market).pois.market.c,y=v.groundH(m[0],m[1]);v.setHour(9.8);v.camera.position.set(m[0]+14,y+9,m[1]-30);v.controls.target.set(m[0]-6,y+5,m[1]+8);return 1})()`,
+  apart: `(()=>{const v=window.v2,t=v.town,y=v.groundH(t.x,t.z);v.setHour(10.2);v.camera.position.set(t.x+60,y+28,t.z+70);v.controls.target.set(t.x+10,y+6,t.z+10);return 1})()`,
   coast: `(()=>{const v=window.v2,s=v.shorePt||v.town,y=v.groundH(s.x,s.z);v.setHour(6.9);v.camera.position.set(s.x+260,y+90,s.z+260);v.controls.target.set(s.x,y,s.z);return 1})()`,
 };
 for (const [name, js] of Object.entries(V)) {

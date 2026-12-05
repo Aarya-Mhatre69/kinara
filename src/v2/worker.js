@@ -26,12 +26,12 @@ function build(buf, ox, oz) {
   if (dv.getUint32(0, true) !== 0x4c54464b && String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== 'KTL1') throw new Error('bad tile');
   const nB = dv.getUint16(4, true), nR = dv.getUint16(6, true);
   let off = 8;
-  const P = [], N = [], C = [], I = [], bl = [], segs = [];
+  const P = [], N = [], C = [], I = [], bl = [], segs = []; let curH = 3;
   const tri = (a, b, c, nx, ny, nz, col, base, seed, wall) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
     if (cx * nx + cy * ny + cz * nz < 0) { const t = b; b = c; c = t; }
-    for (const p of [a, b, c]) { P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); C.push(col[0], col[1], col[2]); I.push(base, seed, wall); }
+    for (const p of [a, b, c]) { P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); C.push(col[0], col[1], col[2]); I.push(base, seed, wall, curH); }
   };
   const faceTri = (a, b, c, col, base, seed, center) => { // orientation chosen so the normal points away from `center`
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -49,13 +49,15 @@ function build(buf, ox, oz) {
     for (let i = 0; i < nV; i++) { const p = pts[i], q = pts[(i + 1) % nV]; base = Math.min(base, groundH(p[0], p[1])); cx += p[0]; cz += p[1]; A2 += p[0] * q[1] - q[0] * p[1]; }
     cx /= nV; cz /= nV; if (base < -0.2) continue; // standing in the sea: skip
     const seed = hash(pts[0][0], pts[0][1]), area = Math.abs(A2) / 2;
-    const wallH = floors * 3.1 + 0.5, top = base + wallH, y0 = base - 1.2;
+    const wallH = floors * 3.1 + 0.5, top = base + wallH, y0 = base - 1.2; curH = wallH;
+    // facade type for the shader: 0 hut/shed · 1 village house · 2 shop-house · 3 apartment block · 4 school/hall/works
+    const ty = area < 35 && floors <= 1 ? 0 : floors >= 3 || (area > 250 && floors >= 2) ? 3 : area > 600 ? 4 : hash(seed * 7.7, 1.9) < 0.38 ? 2 : 1;
     const dust = 0.7 + 0.2 * hash(seed * 91, 3.7), wc0 = (floors >= 4 || area > 500 ? BIG : WALLS)[Math.floor(seed * 977) % (floors >= 4 || area > 500 ? BIG.length : WALLS.length)], wc = wc0.map((c) => c * dust), sat = satAt(cx, cz);
     for (let i = 0; i < nV; i++) {
       const p = pts[i], q = pts[(i + 1) % nV], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.15) continue;
       const nx = A2 > 0 ? dz / L : -dz / L, nz = A2 > 0 ? -dx / L : dx / L;
       const a = [p[0], y0, p[1]], b = [q[0], y0, q[1]], c = [q[0], top, q[1]], d = [p[0], top, p[1]];
-      tri(a, b, c, nx, 0, nz, wc, base, seed, 1); tri(a, c, d, nx, 0, nz, wc, base, seed, 1);
+      tri(a, b, c, nx, 0, nz, wc, base, seed, 1 + ty); tri(a, c, d, nx, 0, nz, wc, base, seed, 1 + ty);
     }
     // roof: pitched roofs only on near-rectangular footprints, else flat slab
     let pitched = false; const rec = { pts, cx, cz, base, top, floors, area, seed, A2, pitched: false }; bl.push(rec);

@@ -40,7 +40,24 @@ The original plan for this phase follows.
    - Drop the saturated reds, blues and purples.
 4. **Stable shadows.** Snap the shadow camera to its texel grid and update the shadow map only when the sun or camera moves past a threshold. This also helps frame rate.
 
-### Phase 2: facades (2–3 days)
+### Phase 2: facades ✅ done 2026-12-05
+
+![Phase 2: street view after phase 1 (left), after phase 2 (middle), an apartment block up close (right)](media/realism/phase2_before_after.jpg)
+
+What shipped:
+- **Building types.** The worker gives each building one of five facade types, worked out from its floor area and number of floors: hut or shed, village house, shop-house, apartment block, or school, hall or works. The type and the wall height go in `aInfo`, which grows from 3 to 4 values per vertex.
+- **Recessed windows.** A parallax offset shows the reveals, sill and soffit, and the room behind. Rooms are dark, curtained, or catch the sky. Village houses get window bars.
+- **Apartment balconies** with railings and washing hanging out.
+- **Ground floors.** Shop-houses get rolling shutters, raised or down, and dusty painted signboards. Houses get doors.
+- **Wall details.** A concrete sunshade over each window, slab lines, repainted patches, plaster grain, green-black monsoon streaks and splash grime at the foot of the wall.
+- **Distance handling.** Small patterns (shutter ribs, sign lettering, bars, railings) appear only up close, so they don't shimmer. Far away, the windows blend into the facade's average tone.
+- **Glass and night.** Glass is smoother, so it picks up a little of the sky's reflection. Lit rooms at night come from the same window grid.
+- **Light retune.** Daytime sky light was lowered to 0.16–0.34, the sky made clearer (turbidity 3.4) and exposure lowered under a high sun, because midday was bleached.
+- **Speed.** Frame time stayed about the same: a median of 8.6 ms before and 9.0 ms after (RTX 4050, 1600×900, two runs each).
+
+Still pale at street level: the satellite ground at the market is pale concrete. This is Phase 3's ground detail.
+
+The original plan for this phase follows.
 5. **Building types from the footprint:**
    - Area and floors separate chawl and row houses, small houses, three-to-six-storey apartment blocks, shops, sheds, temples and schools.
    - A per-building seed picks the variant.
