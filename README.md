@@ -1,93 +1,124 @@
 <div align="center">
 
-# K I N A R A · किनारा
+<br>
 
-**A calm, living 3D day on the Uran coast — rebuilt from open map data, running entirely in your browser.**
+# K I N A R A
 
-[**Watch the 22-second film**](docs/media/kinara.mp4) · built by [Aarya Mhatre](https://github.com/Aarya-Mhatre69)
+### किनारा · *the shore*
 
-[![Kinara — 22-second film](docs/media/poster.jpg)](docs/media/kinara.mp4)
+*A quiet little town by the sea that keeps living, even when no one is watching.*
 
-<img src="docs/media/preview.gif" width="100%" alt="Kinara preview: aerial dusk over Uran, a villager followed through the market, a local train, monsoon rain, Diwali lights">
+<br>
+
+<a href="https://kinara-omega.vercel.app/"><img src="https://img.shields.io/badge/✦_Visit_Kinara-f2b14e?style=for-the-badge&labelColor=0e1420" alt="Visit Kinara"></a>
+&nbsp;
+<a href="docs/media/kinara.mp4"><img src="https://img.shields.io/badge/▶_Watch_the_film-0e1420?style=for-the-badge" alt="Watch the film"></a>
+
+<br><br>
+
+<a href="https://kinara-omega.vercel.app/"><img src="docs/media/preview.gif" width="92%" alt="Kinara: the town at dusk, a villager walking to market, a local train, monsoon rain, Diwali lights"></a>
+
+<sub>Opens in your browser. Nothing to install. Best with sound on 🎧</sub>
 
 </div>
 
+<br>
+
 ---
 
-## What it is
-
-Uran is a real fishing town on the Konkan coast near Navi Mumbai. Kinara rebuilds it — every building, road, railway line and stretch of shoreline comes from open data — and then lets it live: people go about their day, boats go out at dawn, trains run, the monsoon rolls in, and at night the windows light up.
-
-It is meant to be *watched*, not played. Open it, let the camera drift, turn the music on, and follow someone through their day.
-
-| | |
-|---|---|
-| **16,504** real buildings | Overture Maps (OpenStreetMap + Google Open Buildings) |
-| **322** people, **14** with names | each named person has a full daily plan, friends, and a secret |
-| **70** vehicles · **54** animals | autos, bikes, cars, taxis, buses, trucks; dogs, cows, goat herds, hens, cats, crows |
-| Trains on the **real railway** | laid on the map's own rail lines, with stations and crossing bells |
-| **7** weather states · **3** seasons | a plausible monsoon state machine: drizzle → rain → thunderstorm → mist |
-| **0** audio files | ambience, chatter, temple bells and a raga-based score are all synthesised live |
-
-## Things to do in it
-
-- **Follow anyone.** Click a person: the camera settles behind their shoulder and their card shows what they're doing now, what's next, and their whole day on a timeline. They chat with each other in Marathi (with English subtitles), and friends greet each other by name.
-- **Let it wander.** *Wander* drifts between people and cuts to cinematic shots of passing trains, the fishing fleet and the ferry. *Lo-fi mode* (`L`) adds the music and hides everything else.
-- **Stay a while.** People you follow long enough share something quiet. Nothing in the UI tells you this.
-- **Change the day.** Hold the light at sunrise or sunset, pick a season, or switch on Diwali or Ganesh Chaturthi.
-- **Keep a moment.** Photo mode (`P`) saves a still; *Copy share link* reopens the exact time, weather and person.
-- **Move freely.** Drag to orbit 360°, hold-and-drag (or Shift-drag) to slide the map, scroll to zoom toward the cursor, WASD/QE/RF on the keyboard. WebXR (VR) mode is built in, though not yet tested on a real headset.
-
-## How it's built
-
-```mermaid
-flowchart LR
-  subgraph Bake["Offline bake · Python"]
-    A[Overture Maps<br/>buildings · roads · rail · water · places] --> B[bake_area.py]
-    C[Copernicus DEM<br/>terrain] --> B
-    D[Sentinel-2<br/>6-date median imagery] --> B
-    B --> E[(heightfield · satellite · masks · AO<br/>1 km binary tiles)]
-  end
-  subgraph Browser["In the browser · three.js, no build step needed"]
-    E --> F[Worker pool<br/>extrudes buildings + roads]
-    F --> G[Renderer<br/>terrain · water shader · sky · bloom]
-    H[Life sim<br/>A* on the real road graph] --> G
-    I[Traffic · animals · rail · boats] --> G
-    J[Weather + seasons] --> G & H & I
-    K[WebAudio<br/>generative score + chatter] -.-> J
-  end
-```
-
-- **Data-first.** A Python baker turns open datasets into compact assets: a 16-bit heightfield, satellite colour, a mask texture (shore distance, trees, wetland, inland water), baked ambient occlusion, and 1 km binary tiles of building footprints and roads.
-- **Streaming geometry.** A pool of Web Workers decodes tiles and extrudes ~16.5k buildings off the main thread.
-- **A town that thinks.** People and vehicles path-find with A* over the real road graph (83k nodes). Named villagers follow hour-by-hour plans; everyone else has role-based schedules.
-- **Shaders.** Terrain and buildings are standard materials patched with `onBeforeCompile` (satellite colour, wetness, procedural windows); the sea is a custom shader reading the shore-distance mask for shallows, foam and tide.
-- **Fast on a laptop.** The renderer is draw-call bound, so rigid props, vehicles and animals are merged into a few meshes and hidden scenery is chunked and culled — about 15% faster frames and up to 46% fewer draw calls after the last pass.
-- **Deterministic capture.** The film above was rendered from the real app, frame by frame, by stepping the simulation at exactly 30 fps in headless Chrome; the score was synthesised to the same 80 BPM beat grid as the cuts.
-
-## Running it
-
-```bash
-python tools/serve.py          # http://localhost:5173  (no-cache dev server)
-npm test                       # content + data checks
-npm run check                  # syntax-check every module
-python tools/build_dist.py     # dist/: minified bundle + baked area + film, ready to deploy
-```
-
-**Deploying (Vercel):** either `python tools/build_dist.py` then `vercel deploy dist --prod`, or import this repo in the Vercel dashboard with
-*Build command* `python3 tools/build_dist.py` and *Output directory* `dist` (framework preset: Other).
-
-The deployed site serves a minified bundle; this repository (the readable source, the baker and the raw-data pipeline) is private.
-
-## Credits
-
-- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), via [Overture Maps](https://overturemaps.org); Copernicus GLO-30 DEM and Sentinel-2 imagery (© ESA / Copernicus). Full details in [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
-- Inspired by [Mumbai 3D](https://mumbai-3d.easemyhood.workers.dev/).
-- Built with [three.js](https://threejs.org). The film's score and every sound in the app are synthesised; no third-party audio.
-- The people are fictional and written with affection.
+<br>
 
 <div align="center">
 
-**Aarya Mhatre** · [GitHub](https://github.com/Aarya-Mhatre69) · [LinkedIn](https://www.linkedin.com/in/aarya-mhatre-3b98a7289)
+**Uran** is a small fishing town on the Konkan coast, just across the water from Mumbai.
+
+**Kinara** is that town, rebuilt in miniature and set gently in motion.
+
+Fishermen mend their nets. Aaji feeds the stray dogs. Kids play cricket in the lane.<br>
+The chai stall opens, the boats head out at dawn, the local train rattles past,<br>
+and when the clouds roll in, everyone opens an umbrella.
+
+*You don't play it. You just stay a while.*
+
+</div>
+
+<br>
+
+## 🌅 &nbsp;A day in Kinara
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/gallery/dusk.jpg" alt="The town at dusk"><br><b>Golden hour</b><br><sub>Watch the sun set over sixteen thousand rooftops, every one of them a real building.</sub></td>
+<td width="50%"><img src="docs/media/gallery/follow.jpg" alt="Following a villager"><br><b>Follow anyone</b><br><sub>Tap a person and walk with them through their day. They chat in Marathi, with subtitles.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/gallery/train.jpg" alt="A local train"><br><b>The local train</b><br><sub>Trains roll along the real railway line, stop at the station, and set off again.</sub></td>
+<td><img src="docs/media/gallery/boats.jpg" alt="Fishing boats at dawn"><br><b>Boats at dawn</b><br><sub>The fishing fleet slips out at sunrise and comes home in the late afternoon.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/gallery/monsoon.jpg" alt="Monsoon rain"><br><b>Monsoon afternoons</b><br><sub>Clouds gather, rain comes down, thunder rolls, and the streets turn glossy and wet.</sub></td>
+<td><img src="docs/media/gallery/diwali.jpg" alt="Diwali lights at the temple"><br><b>Festival nights</b><br><sub>Strings of lights and rows of diyas for Diwali, or a pandal for Ganesh Chaturthi.</sub></td>
+</tr>
+</table>
+
+<br>
+
+## 🏡 &nbsp;Meet the neighbours
+
+<table>
+<tr>
+<td align="center" width="33%">🎣<br><b>Narendra Kaka</b><br><sub>Third-generation fisherman.<br>Reads the tides like a newspaper.</sub></td>
+<td align="center" width="33%">🐟<br><b>Sulochana Tai</b><br><sub>Sells the best pomfret in the hamlet.<br>Never accepts the first price offered.</sub></td>
+<td align="center" width="33%">☕<br><b>Ganesh</b><br><sub>Runs the chai stall.<br>Knows everyone's gossip and everyone's order.</sub></td>
+</tr>
+<tr>
+<td align="center">🐕<br><b>Kamal Aaji</b><br><sub>Has watched this town for eighty years.<br>Feeds every dog on her lane.</sub></td>
+<td align="center">🏏<br><b>Pintya</b><br><sub>Captain of the gully cricket team.<br>Hit a six into the creek once. Still talks about it.</sub></td>
+<td align="center">🔔<br><b>Guruji</b><br><sub>Priest of the neighbourhood temple.<br>Rings the bell at dusk.</sub></td>
+</tr>
+</table>
+
+<div align="center"><sub>…and eight more, plus three hundred neighbours, a few stray dogs, some very confident cows and a lot of crows.</sub></div>
+
+<br>
+
+## 🍃 &nbsp;How to enjoy it
+
+| | |
+|:---:|---|
+| 🎧 | **Turn the sound on.** The music is made up as it plays, with soft voices and temple bells around you. |
+| 🌊 | **Press *Wander*** and let the camera drift from person to person, like flipping through someone's photo album. |
+| 👣 | **Follow someone for a while.** Some of them have a little secret to share. No one will tell you which. |
+| 🌇 | **Hold the sunset**, change the season, or light up the town for Diwali, all from *Settings*. |
+| 📸 | **Press `P` for a photo**, or copy a link that opens the exact same moment for a friend. |
+
+<br>
+
+## ✨ &nbsp;Little things to notice
+
+- Hens and cats run for shelter when it rains. People open umbrellas.
+- Friends greet each other by name when they meet in the market.
+- The chai stall gets busy in the morning; the temple gets busy at dusk.
+- At night the windows light up, and the trains switch on their lamps.
+- The temple bell rings at six, at noon and again at six in the evening.
+
+<br>
+
+---
+
+<div align="center">
+
+<br>
+
+Made with care by **Aarya Mhatre**
+
+<a href="https://github.com/Aarya-Mhatre69"><img src="https://img.shields.io/badge/GitHub-0e1420?style=flat-square&logo=github" alt="GitHub"></a>
+<a href="https://www.linkedin.com/in/aarya-mhatre-3b98a7289"><img src="https://img.shields.io/badge/LinkedIn-0e1420?style=flat-square&logo=linkedin" alt="LinkedIn"></a>
+
+<sub>Map data © OpenStreetMap contributors, Overture Maps, and Copernicus / ESA ([full credits](docs/ATTRIBUTION.md)).<br>
+Inspired by [Mumbai 3D](https://mumbai-3d.easemyhood.workers.dev/). The people are fictional and written with affection.<br>
+Curious how it's made? [Here's the technical side →](docs/HOW_IT_WORKS.md)</sub>
+
+<br>
 
 </div>
