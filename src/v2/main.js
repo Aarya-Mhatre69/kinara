@@ -64,6 +64,36 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, screenSpaceP
 // drag = orbit all the way round, right-drag / two fingers = glide sideways, wheel = zoom towards the cursor
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+// Cinematic wheel zoom: each wheel notch sets a goal distance and the camera glides there (eased, with a little inertia), keeping the
+// spot under the cursor in place. On the way in, the view levels off towards the horizon like a drone swooping down; on the way out it
+// tilts back over the map. Pinch-zoom on touch screens is left to the controls.
+const cine = { goal: null, anchor: new THREE.Vector3(), hasAnchor: false, tilt: 0 };
+{
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  canvas.addEventListener('wheel', (e) => {
+    if (renderer.xr.isPresenting) return; e.preventDefault(); e.stopImmediatePropagation();
+    const d = camera.position.distanceTo(controls.target), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    cine.goal = clamp((cine.goal ?? d) * Math.exp(clamp(dy, -240, 240) * 0.0016), controls.minDistance, controls.maxDistance);
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); plane.constant = -controls.target.y;
+    cine.hasAnchor = !!ray.ray.intersectPlane(plane, cine.anchor) && cine.anchor.distanceTo(camera.position) < 8000; cine.tilt = 1; tween = null;
+    controls.dispatchEvent({ type: 'start' }); // counts as the user steering (pauses follow-cam auto-framing)
+  }, { capture: true, passive: false });
+}
+const _co = new THREE.Vector3(), _cs = new THREE.Spherical();
+function cineZoom(dt) {
+  if (cine.goal === null) return;
+  const t = controls.target, d = camera.position.distanceTo(t), nd = d + (cine.goal - d) * (1 - Math.exp(-dt * 4.2)), r = nd / d;
+  _co.copy(camera.position).sub(t);
+  if (cine.hasAnchor) { const pull = 1 - r; _cs.setFromVector3(_co); t.x += (cine.anchor.x - t.x) * pull; t.z += (cine.anchor.z - t.z) * pull; } // the point under the cursor stays put
+  _cs.setFromVector3(_co); _cs.radius = nd;
+  // swoop: close in = flatter (more horizon), far out = steeper (more map). Only while zooming, so it never fights your own tilting.
+  const want = clamp(1.38 - 0.16 * Math.log10(Math.max(8, nd) / 8), 0.6, 1.38); let dphi = want - _cs.phi;
+  if ((cine.goal < d && dphi < 0) || (cine.goal > d && dphi > 0)) dphi = 0; // zooming in only ever levels the view; zooming out only tips it down
+  _cs.phi += dphi * Math.min(1, dt * 1.6) * cine.tilt; _cs.phi = clamp(_cs.phi, controls.minPolarAngle, controls.maxPolarAngle);
+  camera.position.copy(t).add(_co.setFromSpherical(_cs));
+  cine.tilt = Math.max(0, cine.tilt - dt * 0.6);
+  if (Math.abs(nd - cine.goal) < Math.max(0.05, cine.goal * 0.002)) cine.goal = null;
+}
 { // Hold (~0.3 s) then drag = grab the map and slide it under your finger/cursor. Shift+drag does it instantly. A plain drag still orbits 360°.
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3(), anchor = new THREE.Vector3();
   let holdT = null, start = null, grabbing = false, pid = -1;
@@ -613,6 +643,7 @@ function frame(now) {
     if (!xr && (turn || tilt)) { const off = camera.position.clone().sub(controls.target), sp = new THREE.Spherical().setFromVector3(off); sp.theta -= turn * dt * 0.9; sp.phi = Math.min(controls.maxPolarAngle, Math.max(0.1, sp.phi + tilt * dt * 0.6)); camera.position.copy(controls.target).add(off.setFromSpherical(sp)); }
     controls.autoRotate = drift && !life?.isFollowing() && !tween;
   }
+  if (!xr) cineZoom(dt);
   if (!xr && tween) { tween.t = Math.min(1, tween.t + dt / 2.2); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null; }
   if (xr) { vr?.update(dt); camera.getWorldPosition(_cw); controls.target.set(_cw.x, groundH(_cw.x, _cw.z), _cw.z); }
   else {
