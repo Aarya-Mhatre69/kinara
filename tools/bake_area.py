@@ -156,9 +156,20 @@ if 'vec' in stages or not os.path.exists(vec_path):
         if abs(x) < HALF and abs(z) < HALF: pois.append({'n': nm, 'k': p.get('basic_category'), 'p': [round(float(x), 1), round(float(z), 1)]})
     for f in feats('infrastructure.geojson'):
         p = f['properties']; g = shape(f['geometry'])
-        if p.get('class') in ('power_tower', 'bus_stop', 'storage_tank') and g.geom_type == 'Point':
+        cl = p.get('class')
+        if cl in ('power_tower', 'bus_stop', 'storage_tank') and g.geom_type == 'Point':
             x, z = to_local_xy(g.x, g.y)
-            if abs(x) < HALF and abs(z) < HALF: pois.append({'n': None, 'k': p['class'], 'p': [round(float(x), 1), round(float(z), 1)]})
+            if abs(x) < HALF and abs(z) < HALF: pois.append({'n': None, 'k': cl, 'p': [round(float(x), 1), round(float(z), 1)]})
+        elif cl == 'storage_tank' and g.geom_type in ('Polygon', 'MultiPolygon'):
+            for part in (g.geoms if hasattr(g, 'geoms') else [g]):
+                if part.geom_type != 'Polygon': continue
+                P = geom_local(part)
+                if P.is_empty or P.area <= 0: continue
+                c = P.centroid
+                x, z = float(c.x), float(c.y)
+                if abs(x) < HALF and abs(z) < HALF:
+                    r = math.sqrt(P.area / math.pi)
+                    pois.append({'n': None, 'k': 'storage_tank', 'p': [round(x, 1), round(z, 1)], 'r': round(r, 1)})
     bld = []
     for f in feats('buildings.geojson'):
         g = shape(f['geometry'])
