@@ -4,9 +4,9 @@
 
 **A calm, living 3D day on the Uran coast — rebuilt from open map data, running entirely in your browser.**
 
-[**▶ Live demo**]({{LIVE_URL}}) · [**Watch the 22-second film**]({{LIVE_URL}}/media/kinara.mp4) · built by [Aarya Mhatre](https://github.com/Aarya-Mhatre69)
+[**Watch the 22-second film**](docs/media/kinara.mp4) · built by [Aarya Mhatre](https://github.com/Aarya-Mhatre69)
 
-[![Kinara — 22-second film](docs/media/poster.jpg)]({{LIVE_URL}}/media/kinara.mp4)
+[![Kinara — 22-second film](docs/media/poster.jpg)](docs/media/kinara.mp4)
 
 <img src="docs/media/preview.gif" width="100%" alt="Kinara preview: aerial dusk over Uran, a villager followed through the market, a local train, monsoon rain, Diwali lights">
 
@@ -71,8 +71,11 @@ flowchart LR
 python tools/serve.py          # http://localhost:5173  (no-cache dev server)
 npm test                       # content + data checks
 npm run check                  # syntax-check every module
-python tools/build_dist.py     # dist/: minified bundle + baked area, ready to deploy
+python tools/build_dist.py     # dist/: minified bundle + baked area + film, ready to deploy
 ```
+
+**Deploying (Vercel):** either `python tools/build_dist.py` then `vercel deploy dist --prod`, or import this repo in the Vercel dashboard with
+*Build command* `python3 tools/build_dist.py` and *Output directory* `dist` (framework preset: Other).
 
 The deployed site serves a minified bundle; this repository (the readable source, the baker and the raw-data pipeline) is private.
 
