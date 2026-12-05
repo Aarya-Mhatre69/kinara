@@ -73,42 +73,54 @@ const cine = { goal: null, anchor: new THREE.Vector3(), hasAnchor: false, tilt: 
   canvas.addEventListener('wheel', (e) => {
     if (renderer.xr.isPresenting) return; e.preventDefault(); e.stopImmediatePropagation();
     const d = camera.position.distanceTo(controls.target), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-    cine.goal = clamp((cine.goal ?? d) * Math.exp(clamp(dy, -240, 240) * 0.0022), controls.minDistance, controls.maxDistance);
+    cine.goal = clamp((cine.goal ?? d) * Math.exp(clamp(dy, -240, 240) * 0.003), controls.minDistance, controls.maxDistance);
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); plane.constant = -controls.target.y;
     cine.hasAnchor = !!ray.ray.intersectPlane(plane, cine.anchor) && cine.anchor.distanceTo(camera.position) < 8000; cine.tilt = 1; tween = null;
     controls.dispatchEvent({ type: 'start' }); // counts as the user steering (pauses follow-cam auto-framing)
   }, { capture: true, passive: false });
 }
 const _co = new THREE.Vector3(), _cs = new THREE.Spherical();
+function panGlide(dt) { // after a fling the map keeps sliding and eases to a stop (~1 s)
+  const sp = pan.vel.length(); if (sp < 0.5) { pan.vel.set(0, 0, 0); return; }
+  const lim = HALF - 50, step = pan.vel.clone().multiplyScalar(dt), t = controls.target;
+  if (Math.abs(t.x + step.x) > lim) { step.x = 0; pan.vel.x = 0; } if (Math.abs(t.z + step.z) > lim) { step.z = 0; pan.vel.z = 0; } // stay inside the map
+  t.add(step); camera.position.add(step); pan.vel.multiplyScalar(Math.exp(-dt * 3.2));
+}
 function cineZoom(dt) {
   if (cine.goal === null) return;
-  const t = controls.target, d = camera.position.distanceTo(t), nd = d + (cine.goal - d) * (1 - Math.exp(-dt * 7.5)), r = nd / d;
+  const t = controls.target, d = camera.position.distanceTo(t), nd = d + (cine.goal - d) * (1 - Math.exp(-dt * 11)), r = nd / d;
   _co.copy(camera.position).sub(t);
   if (cine.hasAnchor) { const pull = 1 - r; _cs.setFromVector3(_co); t.x += (cine.anchor.x - t.x) * pull; t.z += (cine.anchor.z - t.z) * pull; } // the point under the cursor stays put
   _cs.setFromVector3(_co); _cs.radius = nd;
   // swoop: close in = flatter (more horizon), far out = steeper (more map). Only while zooming, so it never fights your own tilting.
   const want = clamp(1.38 - 0.16 * Math.log10(Math.max(8, nd) / 8), 0.6, 1.38); let dphi = want - _cs.phi;
   if ((cine.goal < d && dphi < 0) || (cine.goal > d && dphi > 0)) dphi = 0; // zooming in only ever levels the view; zooming out only tips it down
-  _cs.phi += dphi * Math.min(1, dt * 2.6) * cine.tilt; _cs.phi = clamp(_cs.phi, controls.minPolarAngle, controls.maxPolarAngle);
+  _cs.phi += dphi * Math.min(1, dt * 3.6) * cine.tilt; _cs.phi = clamp(_cs.phi, controls.minPolarAngle, controls.maxPolarAngle);
   camera.position.copy(t).add(_co.setFromSpherical(_cs));
-  cine.tilt = Math.max(0, cine.tilt - dt * 0.9);
+  cine.tilt = Math.max(0, cine.tilt - dt * 1.2);
   if (Math.abs(nd - cine.goal) < Math.max(0.05, cine.goal * 0.002)) cine.goal = null;
 }
-{ // Hold (~0.3 s) then drag = grab the map and slide it under your finger/cursor. Shift+drag does it instantly. A plain drag still orbits 360°.
+const pan = { vel: new THREE.Vector3(), samples: [] }; // momentum after a grab, so a flick glides you across the city
+{ // Hold (~0.18 s) then drag = grab the map and slide it under your finger/cursor; let go while moving and it glides on. Shift+drag does it instantly. A plain drag still orbits 360°.
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3(), anchor = new THREE.Vector3();
   let holdT = null, start = null, grabbing = false, pid = -1;
   const cast = (e, out) => { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, out) && out.distanceTo(camera.position) < 6000; };
   const begin = (e) => { plane.set(new THREE.Vector3(0, 1, 0), -controls.target.y); if (!cast(e, anchor)) return false; grabbing = true; controls.enabled = false; canvas.style.cursor = 'grabbing'; life?.select(null); return true; };
-  const end = () => { clearTimeout(holdT); holdT = null; if (grabbing) { grabbing = false; controls.enabled = true; canvas.style.cursor = ''; } start = null; };
+  const end = () => { clearTimeout(holdT); holdT = null;
+    if (grabbing) { grabbing = false; controls.enabled = true; canvas.style.cursor = '';
+      const now = performance.now(), recent = pan.samples.filter((q) => now - q.t < 110); // fling: average speed over the last ~0.1 s
+      if (recent.length >= 2 && now - recent[recent.length - 1].t < 60) { const a = recent[0], b = recent[recent.length - 1], dt = Math.max(16, b.t - a.t) / 1000; pan.vel.set((b.x - a.x) / dt, 0, (b.z - a.z) / dt); if (pan.vel.length() > 1500) pan.vel.setLength(1500); } }
+    pan.samples.length = 0; start = null; };
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || renderer.xr.isPresenting) return; pid = e.pointerId; start = [e.clientX, e.clientY];
+    pan.vel.set(0, 0, 0); if (e.button !== 0 || renderer.xr.isPresenting) return; pid = e.pointerId; start = [e.clientX, e.clientY];
     if (e.shiftKey) { if (begin(e)) { e.stopImmediatePropagation(); canvas.setPointerCapture(pid); } return; }
-    holdT = setTimeout(() => { holdT = null; if (start && begin({ clientX: start[0], clientY: start[1] })) canvas.style.cursor = 'grabbing'; }, 320);
+    holdT = setTimeout(() => { holdT = null; if (start && begin({ clientX: start[0], clientY: start[1] })) { canvas.style.cursor = 'grabbing'; try { canvas.setPointerCapture(pid); } catch {} } }, 180);
   }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pid) return;
-    if (holdT && start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 7) { clearTimeout(holdT); holdT = null; } // moved too soon: it's an orbit
-    if (!grabbing) return; if (!cast(e, hit)) return; const d = anchor.clone().sub(hit); d.y = 0; camera.position.add(d); controls.target.add(d); // anchor stays under the pointer
+    if (holdT && start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 12) { clearTimeout(holdT); holdT = null; } // moved off straight away: it's an orbit
+    if (!grabbing) return; if (!cast(e, hit)) return; const d = anchor.clone().sub(hit); d.y = 0; if (d.length() > 600) d.setLength(600); camera.position.add(d); controls.target.add(d); // anchor stays under the pointer (capped near the horizon)
+    pan.samples.push({ t: performance.now(), x: controls.target.x, z: controls.target.z }); if (pan.samples.length > 12) pan.samples.shift();
   });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerId === pid) end(); });
 }
@@ -643,7 +655,7 @@ function frame(now) {
     if (!xr && (turn || tilt)) { const off = camera.position.clone().sub(controls.target), sp = new THREE.Spherical().setFromVector3(off); sp.theta -= turn * dt * 0.9; sp.phi = Math.min(controls.maxPolarAngle, Math.max(0.1, sp.phi + tilt * dt * 0.6)); camera.position.copy(controls.target).add(off.setFromSpherical(sp)); }
     controls.autoRotate = drift && !life?.isFollowing() && !tween;
   }
-  if (!xr) cineZoom(dt);
+  if (!xr) { cineZoom(dt); panGlide(dt); }
   if (!xr && tween) { tween.t = Math.min(1, tween.t + dt / 2.2); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k); if (tween.t >= 1) tween = null; }
   if (xr) { vr?.update(dt); camera.getWorldPosition(_cw); controls.target.set(_cw.x, groundH(_cw.x, _cw.z), _cw.z); }
   else {
