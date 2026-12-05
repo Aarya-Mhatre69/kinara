@@ -360,6 +360,9 @@ function setQuality(q) {
 const mobile = matchMedia('(pointer:coarse)').matches || (Math.min(screen.width, screen.height) > 100 && Math.min(screen.width, screen.height) < 600) || (navigator.deviceMemory && navigator.deviceMemory <= 4), q0 = new URLSearchParams(location.search).get('q') || (mobile ? 'lite' : 'med');
 $('#quality').value = q0; $('#quality').onchange = (e) => setQuality(e.target.value); setQuality(q0);
 let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; const setReduce = (v) => { reduce = v; document.body.classList.toggle('reduce', v); $('#breduce')?.classList.toggle('on', v); if (v) setDrift(false); }; $('#breduce').onclick = () => setReduce(!reduce);
+const needle = $('#needle');
+$('#compass').onclick = () => { const t = controls.target, d = Math.hypot(camera.position.x - t.x, camera.position.z - t.z), h = camera.position.y - groundH(t.x, t.z + d); life?.select(null); fly([t.x, Math.max(4, h), t.z + d], [t.x, t.y - groundH(t.x, t.z), t.z]); };
+{ const hint = $('#hint'), gone = () => hint.classList.add('gone'); setTimeout(gone, 9000); for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, () => setTimeout(gone, 1200), { once: true }); }
 let drift = false; const setDrift = (v) => { drift = v; $('#bdrift')?.classList.toggle('on', v); }; $('#bdrift').onclick = () => setDrift(!drift); setReduce(reduce);
 const keys = {}; addEventListener('keydown', (e) => { if (e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'Space') { e.preventDefault(); $('#pause').click(); } keys[e.code] = true; }); addEventListener('keyup', (e) => (keys[e.code] = false));
 const lat0 = man.origin.lat, lon0 = man.origin.lon;
@@ -471,9 +474,12 @@ function frame(now) {
   cullProps(dt); animateCoast(dt); weather?.update(dt); life?.update(dt); fauna?.update(dt); rail?.update(dt); festival?.update(dt);
   if ((moodT -= dt) <= 0) { moodT = 1; soundRef?.setMood(hour, wx.rain); }
   if (!xr) updateLabels();
+  if (!xr) { const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z); needle.style.transform = `rotate(${az}rad)`; }
   renderer.info.autoReset = false; renderer.info.reset(); // count the whole frame, not just the last post-processing pass
   if (xr) renderer.render(scene, camera); else composer.render(); // post-processing (bloom/tone-map pass) is skipped in the headset
-  if ((infoT -= dt) <= 0) { infoT = 0.4; const t = controls.target, lat = lat0 - t.z / 110574, lon = lon0 + t.x / (111320 * Math.cos((lat0 * Math.PI) / 180)); $('#info').innerHTML = `${lat.toFixed(4)}° N  ${lon.toFixed(4)}° E<br>alt ${Math.round(camera.position.y - groundH(camera.position.x, camera.position.z))} m · ${Math.round(fps)} fps · ${nBuildings.toLocaleString()} buildings · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris`; }
+  if ((infoT -= dt) <= 0) { infoT = 0.4; const t = controls.target, lat = lat0 - t.z / 110574, lon = lon0 + t.x / (111320 * Math.cos((lat0 * Math.PI) / 180)), eye = Math.round(camera.position.y - groundH(camera.position.x, camera.position.z));
+    let pn = null, pd = 1e9; for (const p of namedPois) { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < pd) { pd = d; pn = p; } }
+    $('#where').textContent = pn && pd < 450 && eye < 260 ? pn.n : 'Uran coast · Raigad'; $('#coords').textContent = `${lat.toFixed(4)}° N ${lon.toFixed(4)}° E · eye ${eye} m`; if (nBuildings) $('#nb').textContent = nBuildings.toLocaleString('en-IN'); }
 }
 renderer.setAnimationLoop(frame); // works for both the normal display and an XR session
 await finished;
@@ -528,7 +534,7 @@ try {
   { const q = new URLSearchParams(location.hash.slice(1)); if (q.has('t')) { hour = +q.get('t') % 24; $('#time').value = hour; } if (q.has('w')) clickSeg(`#wxseg [data-w="${q.get('w')}"]`);
     if (q.has('f')) { const a = life.agents.find((x) => x.name === q.get('f')); if (a) { life.select(a); life.setChase(true); } }
     else if (q.has('c')) { const v = q.get('c').split(',').map(Number); if (v.length === 6 && v.every(Number.isFinite)) { camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); } } }
-  { const b = BRAND; $('#byline').innerHTML = `${b.name === 'Your Name' ? '' : `<b>${b.name}</b> · `}${b.tagline}${b.links.map(([n, u]) => ` · <a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}`; }
+  { const b = BRAND, gh = b.links.find(([n]) => /github/i.test(n)), li = b.links.find(([n]) => /linkedin/i.test(n)); if (b.name !== 'Your Name') { $('#madeby').firstChild.textContent = `Made by ${b.name} `; $('#credname').textContent = b.name; } if (gh) { $('#madeby').href = gh[1]; $('#credname').href = gh[1]; } if (li) $('#madeby2').href = li[1]; else $('#madeby2').hidden = true; $('#byline').innerHTML = `${b.name === 'Your Name' ? '' : `<b>${b.name}</b> · `}${b.tagline}${b.links.map(([n, u]) => ` · <a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}`; }
   vr = initVR({ THREE, renderer, scene, camera, controls, groundH, floorY: (x, z) => life.gy(x, z), jetty: jettyPoint, sun, views, toast });
 } catch (e) { console.error('life failed', e); }
 progress(1, 'Ready'); setTimeout(() => $('#loading').classList.add('done'), 300);

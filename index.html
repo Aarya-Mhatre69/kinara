@@ -6,7 +6,7 @@
 <title>Kinara — a day on the Uran coast</title>
 <meta name="description" content="A living 3D slice-of-life of the Uran coast, Raigad — real map data, real places, a village going about its day.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600&family=Mukta:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&family=Josefin+Sans:wght@400;600&family=Mukta:wght@400;500;600&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -14,129 +14,153 @@
 } }
 </script>
 <style>
-  :root{--glass:rgba(14,20,32,.56);--line:rgba(255,255,255,.13);--accent:#f2b14e;--ink:#eef2f6}
+  :root{--pg:rgba(10,17,30,.74);--line:rgba(232,238,248,.14);--accent:#ffb454;--acc-bg:rgba(255,180,84,.16);--acc-ink:#ffe0b0;--ink:#eef1f6;--dim:#a7b1c2;--glass:var(--pg)}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;background:#0a0f1a;color:var(--ink);font-family:'Mukta',system-ui,sans-serif}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0f1a;color:var(--ink);font:14px/1.4 'IBM Plex Sans','Mukta',system-ui,sans-serif}
   canvas{display:block;width:100%;height:100%}
   button,select{font:inherit;color:inherit}
-  .glass,.panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px}
+  .pg,.panel,.glass{background:var(--pg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:.8px solid var(--line);border-radius:10px}
   .fade{transition:opacity .6s ease}
   body.idle .fade{opacity:0;pointer-events:none}
+  .mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+  .btn{height:30px;padding:0 10px;border-radius:7px;border:.8px solid transparent;background:transparent;cursor:pointer;font-size:13.5px;white-space:nowrap;transition:background .2s,border-color .2s}
+  .btn:hover{background:rgba(255,255,255,.07)}
+  .btn.on{background:var(--acc-bg);border-color:rgba(255,180,84,.55);color:var(--acc-ink)}
 
-  /* brand + live line */
-  #brand{position:fixed;left:22px;top:18px;pointer-events:none;z-index:4;text-shadow:0 1px 12px rgba(0,0,0,.45)}
-  #brand h1{margin:0;font:600 20px 'Josefin Sans',sans-serif;letter-spacing:.42em}
-  #brand p{margin:3px 0 0;font-size:12px;opacity:.75}
-  #live{margin-top:10px;display:flex;gap:10px;align-items:center;font-size:13px}
-  #clock{font:600 22px 'Josefin Sans',sans-serif;letter-spacing:.04em}
-  #wxlabel{opacity:.85;font-size:13px}
+  /* ── top-left: title card + credit ── */
+  #brand{position:fixed;left:16px;top:14px;z-index:6;padding:10px 14px 10px;max-width:360px}
+  #brand h1{margin:0;font:600 22px 'Josefin Sans',sans-serif;letter-spacing:.3em;display:flex;align-items:baseline;gap:4px}
+  #brand h1 span{font:400 18px 'Mukta',sans-serif;letter-spacing:0;color:var(--accent)}
+  #sub{margin:4px 0 0;font-size:12px;color:var(--dim)} #sub b{color:var(--ink);font-weight:500}
+  .cta{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:6px 11px;border-radius:7px;background:var(--acc-bg);border:.8px solid rgba(255,180,84,.55);color:var(--acc-ink);font-size:12.5px;font-weight:500;text-decoration:none}
+  .cta:hover{background:rgba(255,180,84,.26)}
+  .cta + .cta{margin-left:4px;background:rgba(255,255,255,.04);border-color:var(--line);color:var(--ink)}
 
-  /* round icon buttons */
-  #topbtns{position:fixed;right:18px;top:16px;display:flex;gap:8px;z-index:6}
-  .ib{height:40px;min-width:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);cursor:pointer;font-size:13px;display:flex;align-items:center;gap:7px;transition:background .2s,transform .15s}
-  .ib:hover{background:rgba(255,255,255,.16)} .ib:active{transform:scale(.97)} .ib.on{background:rgba(242,177,78,.26);border-color:rgba(242,177,78,.6)}
+  /* ── top-right: toolbar ── */
+  #topbtns{position:fixed;right:16px;top:14px;z-index:6;display:flex;align-items:center;gap:6px;padding:6px}
+  #compass{width:34px;height:34px;border-radius:50%;border:.8px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;display:grid;place-items:center;padding:0}
+  #needle{width:24px;height:24px;transition:transform .15s linear}
+  #quality{height:34px;padding:0 8px;border-radius:7px;border:.8px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;font-size:13px}
+  #quality option{color:#111}
+  .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
 
-  /* place chips */
-  #views{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;z-index:4;max-width:min(94vw,900px);overflow-x:auto;padding:6px;scrollbar-width:none}
+  /* ── centre: hint pill ── */
+  #hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;padding:8px 14px;font-size:12.5px;color:var(--dim);pointer-events:none;white-space:nowrap;transition:opacity 1.2s}
+  #hint b{color:var(--ink);font-weight:500} #hint.gone{opacity:0}
+
+  /* ── bottom-left: where am I + credits ── */
+  #readout{position:fixed;left:16px;bottom:14px;z-index:4;padding:9px 13px;min-width:255px;max-width:340px}
+  #where{font-size:14px;font-weight:600}
+  #coords{font-size:11.5px;color:var(--dim);margin-top:2px}
+  #credit{margin-top:7px;padding-top:6px;border-top:.8px solid var(--line);font-size:10.5px;line-height:1.5;color:var(--dim)}
+  #credit a{color:var(--dim)} #credit a:hover{color:var(--ink)}
+
+  /* ── bottom-right: places + time of day ── */
+  #controls{position:fixed;right:16px;bottom:14px;z-index:4;width:min(600px,calc(100vw - 32px));padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  #views{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;mask-image:linear-gradient(90deg,#000 88%,transparent)}
   #views::-webkit-scrollbar{display:none}
-  #views button{white-space:nowrap;padding:7px 14px;border-radius:18px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);cursor:pointer;font-size:13px}
-  #views button:hover{background:rgba(255,255,255,.18)}
+  #views button{flex:none;white-space:nowrap;padding:5px 11px;border-radius:999px;border:.8px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;font-size:12.5px}
+  #views button:hover{background:rgba(255,255,255,.12)}
+  .timebar{display:flex;align-items:center;gap:10px}
+  #clockline{font-size:12.5px;white-space:nowrap;min-width:118px} #clockline #wxlabel{color:var(--dim)}
+  #time{flex:1;min-width:80px;accent-color:var(--accent)}
+  .timebar .btn{height:26px;font-size:12px;padding:0 8px;border-color:var(--line)}
 
-  /* panels */
-  .panel{position:fixed;z-index:7;padding:16px 18px}
+  /* ── drawers ── */
+  .panel{position:fixed;z-index:7;padding:14px 16px}
   .panel[hidden]{display:none}
-  .panel h3{margin:0 0 10px;font:600 13px 'Josefin Sans',sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.8}
-  #people{left:18px;top:96px;width:300px;max-height:calc(100vh - 220px);overflow:auto}
+  .panel h3{margin:0 0 10px;font:600 12.5px 'Josefin Sans',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+  #people{left:16px;top:146px;width:300px;max-height:calc(100vh - 280px);overflow:auto}
   #plist{display:flex;flex-direction:column;gap:2px}
-  .pp{display:flex;gap:10px;align-items:center;padding:8px 8px;border-radius:12px;cursor:pointer}
-  .pp:hover{background:rgba(255,255,255,.1)}
+  .pp{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer}
+  .pp:hover{background:rgba(255,255,255,.08)}
   .pp i{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
-  .pp b{display:block;font-weight:600;font-size:14px;line-height:1.15}
-  .pp span{display:block;font-size:12px;opacity:.7;line-height:1.25}
-  #settings{right:18px;top:64px;width:320px}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}
-  .row label{opacity:.8}
+  .pp b{display:block;font-weight:600;font-size:13.5px;line-height:1.15}
+  .pp span{display:block;font-size:12px;color:var(--dim);line-height:1.25}
+  #settings,#about{right:16px;top:72px;width:340px;max-height:calc(100vh - 190px);overflow:auto}
+  #about p{margin:0 0 10px;font-size:13px;line-height:1.5;color:#cfd6e2} #about a{color:var(--acc-ink)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0;font-size:13px}
+  .row label{color:var(--dim)}
   .seg{display:flex;gap:4px;flex-wrap:wrap}
-  .seg button,#settings select{padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);cursor:pointer;font-size:12px}
-  .seg button:hover{background:rgba(255,255,255,.18)} .seg button.on{background:rgba(242,177,78,.3);border-color:rgba(242,177,78,.6)}
-  #settings select option{color:#111}
-  #settings input[type=range]{width:100%;accent-color:var(--accent)}
-  hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+  .seg button,.ib{padding:4px 9px;border-radius:7px;border:.8px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;font-size:12px;height:auto}
+  .seg button:hover,.ib:hover{background:rgba(255,255,255,.12)} .seg button.on,.ib.on{background:var(--acc-bg);border-color:rgba(255,180,84,.55);color:var(--acc-ink)}
+  hr{border:0;border-top:.8px solid var(--line);margin:12px 0}
   #vrslot{min-height:8px}
 
-  /* person card */
-  #card{position:fixed;left:18px;bottom:72px;width:330px;padding:14px 16px;z-index:6}
+  /* ── person card ── */
+  #card{position:fixed;left:16px;bottom:128px;width:330px;padding:13px 15px;z-index:6}
   #card[hidden]{display:none}
-  #card h2{margin:0 0 1px;font-size:19px;font-weight:600}
-  #card .role{font-size:12px;opacity:.65;margin-bottom:6px}
-  #card p{margin:5px 0;font-size:13px;line-height:1.38}
-  #card .say{font-size:15px;color:#ffd58a}
+  #card h2{margin:0 0 1px;font-size:18px;font-weight:600}
+  #card .role{font-size:12px;color:var(--dim);margin-bottom:6px}
+  #card p{margin:5px 0;font-size:13px;line-height:1.4}
+  #card .say{font-size:15px;color:var(--acc-ink)}
   #card .x{position:absolute;right:12px;top:8px;cursor:pointer;opacity:.6;font-size:15px}
-  #card .nowline{font-size:13px;margin:8px 0 2px}
-  #card .nowline b{color:var(--accent);font-weight:600}
+  #card .nowline{font-size:13px;margin:8px 0 2px} #card .nowline b{color:var(--accent);font-weight:600}
   #cplan{margin:8px 0 4px}
   .tl{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.14)}
   .tl i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:rgba(255,255,255,.55)}
   .tl .cur{position:absolute;top:-5px;width:2px;height:16px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
-  .tlh{display:flex;justify-content:space-between;font-size:10px;opacity:.55;margin-top:5px}
+  .tlh{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:5px}
   #card .btns{display:flex;gap:6px;margin-top:8px}
-  #card .btns button{padding:5px 11px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-size:12px}
-  #card .btns button.on{background:rgba(242,177,78,.3);border-color:rgba(242,177,78,.6)}
+  #card .btns button{padding:5px 11px;border-radius:7px;border:.8px solid var(--line);background:rgba(255,255,255,.05);cursor:pointer;font-size:12px}
+  #card .btns button.on{background:var(--acc-bg);border-color:rgba(255,180,84,.55);color:var(--acc-ink)}
 
-  /* labels */
+  /* ── in-world labels ── */
   #tags,#ntags,#bubbles{position:fixed;inset:0;pointer-events:none;z-index:2}
   #tags div,#ntags div,#bubbles div{position:fixed;left:0;top:0;pointer-events:none;will-change:transform}
-  #tags div{background:rgba(0,0,0,.45);padding:2px 9px;border-radius:9px;font-size:11px;letter-spacing:.04em;white-space:nowrap}
-  .bub{background:rgba(255,252,244,.96);color:#222;padding:6px 11px;border-radius:13px;font-size:14px;line-height:1.2;text-align:center;max-width:220px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+  #tags div{padding:0 0 0 13px;font-size:12px;font-weight:500;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6);background:radial-gradient(circle at 4px 50%,var(--accent) 3px,rgba(10,17,30,.9) 3.6px,transparent 4.6px)}
+  .bub{background:rgba(255,252,244,.96);color:#222;padding:6px 11px;border-radius:12px;font-size:14px;line-height:1.2;text-align:center;max-width:220px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
   .bub small{display:block;font-size:11px;color:#666;margin-top:2px}
-  .ntag{background:rgba(0,0,0,.55);padding:2px 9px;border-radius:9px;font-size:11px;letter-spacing:.05em;color:#ffd58a}
+  .ntag{background:rgba(10,17,30,.74);padding:2px 9px;border-radius:7px;font-size:11px;letter-spacing:.03em;color:var(--acc-ink)}
 
-  #toast{position:fixed;left:50%;top:78px;transform:translateX(-50%);padding:10px 20px;max-width:80vw;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;font-size:14px;z-index:9}
+  #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);padding:10px 20px;max-width:80vw;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;font-size:14px;z-index:9}
   #toast.show{opacity:1}
-  #info{position:fixed;right:18px;bottom:20px;font-size:10.5px;opacity:.45;text-align:right;line-height:1.5;pointer-events:none;z-index:3}
-  #credit{position:fixed;left:22px;bottom:18px;font-size:10.5px;opacity:.4;line-height:1.5;pointer-events:none;z-index:3;max-width:240px}
-  #caption{position:fixed;left:50%;top:22px;transform:translateX(-50%);font:600 12px 'Josefin Sans',sans-serif;letter-spacing:.3em;text-transform:uppercase;opacity:0;transition:opacity .8s;z-index:5;pointer-events:none}
+  #caption{position:fixed;left:50%;top:26px;transform:translateX(-50%);font:600 12px 'Josefin Sans',sans-serif;letter-spacing:.3em;text-transform:uppercase;opacity:0;transition:opacity .8s;z-index:5;pointer-events:none}
   #caption.show{opacity:.85}
 
   body.reduce *{transition-duration:.01s!important;animation:none!important}
   #veil{position:fixed;inset:0;background:#05080f;opacity:0;pointer-events:none;z-index:8;transition:opacity .8s ease}
-  #byline{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);font-size:11px;opacity:.5;letter-spacing:.04em;z-index:3;white-space:nowrap}
-  #byline a{color:inherit;text-decoration:underline;pointer-events:auto}
   body.photo>*:not(canvas):not(#flash):not(script){visibility:hidden!important}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30;transition:opacity .6s}
   #loading{position:fixed;inset:0;background:#0a0f1a;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .9s;z-index:20}
   #loading h1{font:600 30px 'Josefin Sans',sans-serif;letter-spacing:.5em;margin:0 0 10px}
-  #loading p{opacity:.65;font-size:13px;margin:0 0 14px}
+  #loading p{color:var(--dim);font-size:13px;margin:0 0 14px}
   #bar{width:260px;height:3px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}
   #bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
   #loading.done{opacity:0;pointer-events:none}
-  @media (max-width:700px){#people,#settings{left:10px;right:10px;width:auto}#card{width:calc(100vw - 20px);left:10px}#credit{display:none}}
+  @media (max-width:900px){#topbtns .lbl{display:none}#controls{width:calc(100vw - 32px);bottom:96px}#readout{min-width:0}#credit{display:none}#hint{display:none}}
+  @media (max-width:700px){#people,#settings,#about{left:10px;right:10px;width:auto}#card{width:calc(100vw - 20px);left:10px;bottom:200px}#brand .cta+.cta{display:none}#topbtns{top:auto;bottom:178px;right:10px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="loading"><h1>KINARA</h1><p id="ltext">Loading baked terrain…</p><div id="bar"><i id="barfill"></i></div></div>
 
-<header id="brand">
-  <h1>KINARA</h1><p id="sub">a day on the Uran coast · Raigad</p>
-  <div id="live"><span id="clock">17:30</span><span id="wxlabel">Clear</span></div>
+<header id="brand" class="pg">
+  <h1>KINARA <span>किनारा</span></h1>
+  <p id="sub">The Uran coast, Raigad · <b id="nb">16,504</b> buildings placed from the map</p>
+  <a id="madeby" class="cta" href="https://github.com/Aarya-Mhatre69" target="_blank" rel="noopener">Made by Aarya Mhatre <span>↗</span></a><a id="madeby2" class="cta" href="https://www.linkedin.com/in/aarya-mhatre-3b98a7289" target="_blank" rel="noopener">LinkedIn <span>↗</span></a>
 </header>
 <div id="caption"></div>
 <div id="veil"></div><div id="flash"></div>
 
-<nav id="topbtns" class="fade">
-  <button class="ib" id="bpeople" title="Meet the people">People</button>
-  <button class="ib" id="bwander" title="Let the camera wander from person to person">Wander</button>
-  <button class="ib" id="bsound" title="Ambient sound and music">♪ Sound</button>
-  <button class="ib" id="bsettings" title="Time, weather, layers">Settings</button>
+<nav id="topbtns" class="pg fade">
+  <button id="compass" title="Face north"><svg id="needle" viewBox="0 0 24 24"><path d="M12 3l4 9h-8z" fill="#ff6b5b"/><path d="M12 21l-4-9h8z" fill="#cfd6e2"/><circle cx="12" cy="12" r="1.6" fill="#0a111e"/></svg></button>
+  <button class="btn" id="bpeople" title="Meet the people">People</button>
+  <button class="btn" id="bwander" title="Let the camera wander from person to person">Wander</button>
+  <button class="btn" id="bsound" title="Ambient sound and music">♪ Sound</button>
+  <span class="sep"></span>
+  <select id="quality" title="Detail"><option value="lite">Light</option><option value="med" selected>Balanced</option><option value="high">High</option></select>
+  <button class="btn" id="bsettings" title="Weather, season, festivals, layers">Settings</button>
+  <button class="btn" id="babout" title="About this model">About</button>
 </nav>
+
+<div id="hint" class="pg"><b>Drag</b> to orbit · <b>scroll</b> to zoom · <b>hold &amp; drag</b> to move · <b>click</b> a person to follow · WASD to fly</div>
 
 <aside id="people" class="panel" hidden><h3>People of Uran</h3><div id="plist"></div></aside>
 
 <section id="settings" class="panel" hidden>
   <h3>The day</h3>
-  <input id="time" type="range" min="0" max="24" step="0.05" value="17.5">
-  <div class="row"><div class="seg"><button data-h="6.3">Sunrise</button><button data-h="12">Midday</button><button data-h="17.6">Golden hour</button><button data-h="22">Night</button></div></div>
   <div class="row"><label>Speed</label><div class="seg" id="speedseg"><button data-s="0">Paused</button><button data-s="0.004">Slow</button><button data-s="0.008" class="on">Normal</button><button data-s="0.03">Fast</button></div></div>
   <div class="row"><label>Weather</label><div class="seg" id="wxseg"><button data-w="auto" class="on">Natural</button><button data-w="clear">Clear</button><button data-w="rain">Rain</button><button data-w="storm">Storm</button><button data-w="mist">Mist</button></div></div>
   <div class="row"><label>Season</label><div class="seg" id="seasonseg"><button data-s="auto" class="on">Natural</button><button data-s="summer">Summer</button><button data-s="monsoon">Monsoon</button><button data-s="winter">Winter</button></div></div>
@@ -147,17 +171,38 @@
   <hr>
   <h3>Show</h3>
   <div class="row"><div class="seg" id="layerseg"><button id="tbld" class="on">Buildings</button><button id="troad" class="on">Roads</button><button id="tprop" class="on">Trees &amp; props</button><button id="tlab" class="on">Place names</button><button id="tbub" class="on">Speech</button></div></div>
-  <div class="row"><label>Quality</label><select id="quality"><option value="lite">Light</option><option value="med" selected>Balanced</option><option value="high">High</option></select></div>
-  <div class="row"><label>Ambience (sea, rain, voices)</label><button class="ib" id="sound" style="height:30px;font-size:12px">Off</button></div>
-  <div class="row"><label>Music</label><button class="ib" id="music" style="height:30px;font-size:12px">Off</button></div>
-  <div class="row"><label>Reduce motion &amp; flashes</label><button class="ib" id="breduce" style="height:30px;font-size:12px">Reduce</button></div>
-  <div class="row"><label>Drift (slow camera orbit)</label><button class="ib" id="bdrift" style="height:30px;font-size:12px">Drift</button></div>
-  <div class="row" style="opacity:.6;font-size:11.5px;line-height:1.4">Drag to orbit 360° · hold then drag (or Shift+drag) to grab and move the map · right-drag also glides · scroll to zoom · W A S D move · Q / E turn · R / F tilt</div>
+  <div class="row"><label>Ambience (sea, rain, voices)</label><button class="ib" id="sound">Off</button></div>
+  <div class="row"><label>Music</label><button class="ib" id="music">Off</button></div>
+  <div class="row"><label>Reduce motion &amp; flashes</label><button class="ib" id="breduce">Reduce</button></div>
+  <div class="row"><label>Drift (slow camera orbit)</label><button class="ib" id="bdrift">Drift</button></div>
+  <div class="row" style="color:var(--dim);font-size:11.5px;line-height:1.4">Drag to orbit 360° · hold then drag (or Shift+drag) to move the map · right-drag also glides · scroll to zoom · W A S D move · Q / E turn · R / F tilt</div>
   <div class="row"><label>Headset</label><div id="vrslot"></div></div>
   <input id="speed" type="hidden" value="0.008"><button id="pause" hidden></button>
 </section>
 
-<div id="views" class="fade"></div>
+<section id="about" class="panel" hidden>
+  <h3>About Kinara</h3>
+  <p>Uran is a fishing town on the Konkan coast, across the water from Mumbai. Every building, road, railway line and stretch of shoreline here is placed from real map data. Then the town is set in motion: people with their own days, boats at dawn, local trains, the monsoon.</p>
+  <p>It is meant to be watched, not played. Follow someone for a while, let the camera wander, turn the sound on.</p>
+  <p>Made by <b>Aarya Mhatre</b> · <a href="https://github.com/Aarya-Mhatre69" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.linkedin.com/in/aarya-mhatre-3b98a7289" target="_blank" rel="noopener">LinkedIn</a></p>
+  <p style="font-size:12px;color:var(--dim)">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors via Overture Maps · Copernicus GLO-30 terrain and Sentinel-2 imagery (ESA). Inspired by <a href="https://mumbai-3d.easemyhood.workers.dev/" target="_blank" rel="noopener">Mumbai 3D</a>. The people are fictional.</p>
+</section>
+
+<div id="readout" class="pg">
+  <div id="where">Uran</div>
+  <div id="coords" class="mono">18.8850° N 72.9450° E</div>
+  <div id="credit">Made by <a id="credname" href="https://github.com/Aarya-Mhatre69" target="_blank" rel="noopener" style="color:var(--acc-ink)">Aarya Mhatre</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Overture Maps · Copernicus / ESA · inspired by <a href="https://mumbai-3d.easemyhood.workers.dev/" target="_blank" rel="noopener">Mumbai 3D</a></div>
+</div>
+
+<div id="controls" class="pg fade">
+  <div id="views"></div>
+  <div class="timebar">
+    <label id="clockline" class="mono" for="time"><span id="clock">17:30</span> · <span id="wxlabel">Clear</span></label>
+    <input id="time" type="range" min="0" max="24" step="0.05" value="17.5" aria-label="Time of day">
+    <button class="btn" data-h="6.3">Sunrise</button><button class="btn" data-h="12">Midday</button><button class="btn" data-h="17.6">Golden hour</button><button class="btn" data-h="22">Night</button>
+  </div>
+</div>
+
 <div id="tags"></div><div id="ntags"></div><div id="bubbles"></div>
 <div id="toast" class="glass"></div>
 <div id="card" class="glass" hidden>
@@ -165,9 +210,8 @@
   <p id="cbio"></p><div class="nowline" id="cnow"></div><div id="cplan"></div><p class="say" id="csay"></p><p id="cact" hidden></p>
   <div class="btns"><button id="bchase" class="on">Follow behind</button><button id="bfree">Free look</button></div>
 </div>
-<div id="info"></div>
-<div id="byline" class="fade"></div>
-<div id="credit" class="fade">Map data © OpenStreetMap contributors · Overture Maps · Copernicus Sentinel-2 &amp; DEM · Inspired by Mumbai 3D</div>
+<div id="info" hidden></div>
+<div id="byline" hidden></div>
 <script type="module" src="src/v2/main.js"></script>
 </body>
 </html>

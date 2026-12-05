@@ -1,11 +1,11 @@
 // Kinara UI controller: calm, mostly-hidden controls. People drawer, settings popover, weather/speed pickers, auto-hide, captions.
 export function initUI({ $, wx, getWeather, setSpeed }) {
   const body = document.body; let life = null, immersive = false, idleT = null;
-  const panels = { people: $('#people'), settings: $('#settings') }, btns = { people: $('#bpeople'), settings: $('#bsettings') };
+  const panels = { people: $('#people'), settings: $('#settings'), about: $('#about') }, btns = { people: $('#bpeople'), settings: $('#bsettings'), about: $('#babout') };
   const ICON = { clear: '☀', fair: '🌤', overcast: '☁', drizzle: '🌦', rain: '🌧', storm: '⛈', mist: '🌫' };
 
   function open(which) { for (const k in panels) { const on = k === which && panels[k].hidden; panels[k].hidden = !on; btns[k].classList.toggle('on', on); } if (which === 'people') refreshPeople(); wake(); }
-  btns.people.onclick = () => open('people'); btns.settings.onclick = () => open('settings');
+  btns.people.onclick = () => open('people'); btns.settings.onclick = () => open('settings'); btns.about.onclick = () => open('about');
   addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const k in panels) { panels[k].hidden = true; btns[k].classList.remove('on'); } });
 
   // ── people drawer ──
