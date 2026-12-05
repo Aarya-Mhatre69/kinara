@@ -26,12 +26,12 @@ function build(buf, ox, oz) {
   if (dv.getUint32(0, true) !== 0x4c54464b && String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== 'KTL1') throw new Error('bad tile');
   const nB = dv.getUint16(4, true), nR = dv.getUint16(6, true);
   let off = 8;
-  const P = [], N = [], C = [], I = [], bl = [], segs = []; let curH = 3;
+  const P = [], N = [], C = [], I = [], bl = [], segs = []; let curH = 3, curRoof = 3; // roof material for the shader: 1 Mangalore tile · 2 tin sheet · 3 concrete terrace
   const tri = (a, b, c, nx, ny, nz, col, base, seed, wall) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
     if (cx * nx + cy * ny + cz * nz < 0) { const t = b; b = c; c = t; }
-    for (const p of [a, b, c]) { P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); C.push(col[0], col[1], col[2]); I.push(base, seed, wall, curH); }
+    for (const p of [a, b, c]) { P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); C.push(col[0], col[1], col[2]); I.push(base, seed, wall || -curRoof, curH); }
   };
   const faceTri = (a, b, c, col, base, seed, center) => { // orientation chosen so the normal points away from `center`
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -70,7 +70,7 @@ function build(buf, ox, oz) {
       if (area / rect > 0.78 && Math.min(a1 - a0, b1 - b0) > 2.2) {
         pitched = true; rec.pitched = true; const ov = 0.35; a0 -= ov; a1 += ov; b0 -= ov; b1 += ov;
         const sh = Math.min(a1 - a0, b1 - b0), ridgeAlongA = (a1 - a0) >= (b1 - b0);
-        const rh = Math.min(2.6, sh * (roofKind === 3 ? 0.12 : 0.3)), col = mixC((roofKind === 3 ? TIN : roofKind === 2 ? TILE : (seed < 0.5 ? TILE : TIN))[Math.floor(seed * 313) % 3], sat, 0.45);
+        const rh = Math.min(2.6, sh * (roofKind === 3 ? 0.12 : 0.3)), isTin = roofKind === 3 || (roofKind !== 2 && seed >= 0.5), col = mixC((isTin ? TIN : TILE)[Math.floor(seed * 313) % 3], sat, 0.45); curRoof = isTin ? 2 : 1;
         const W3 = (a, b, h) => [a * ux + b * vx, h, a * uz + b * vz];
         const cA = (a0 + a1) / 2, cB = (b0 + b1) / 2, ctr = [cx, top - 1, cz];
         // eave corners
@@ -90,7 +90,7 @@ function build(buf, ox, oz) {
       }
     }
     if (!pitched) {
-      const col = mixC(FLAT[Math.floor(seed * 211) % FLAT.length], sat, 0.55);
+      const col = mixC(FLAT[Math.floor(seed * 211) % FLAT.length], sat, 0.55); curRoof = 3;
       const idx = ShapeUtils.triangulateShape(pts.map((p) => new Vector2(p[0], p[1])), []);
       for (const t of idx) tri([pts[t[0]][0], top, pts[t[0]][1]], [pts[t[1]][0], top, pts[t[1]][1]], [pts[t[2]][0], top, pts[t[2]][1]], 0, 1, 0, col, base, seed, 0);
       // parapet ring (thin, 0.45 m) on bigger flat roofs
@@ -153,7 +153,7 @@ function makeProps(ox, oz, bl, segs, roadLines) {
   const inBuilding = (x, z) => { for (const b of bg.get(key(Math.floor(x / GRID), Math.floor(z / GRID))) || []) if (x > b.box[0] && x < b.box[2] && z > b.box[1] && z < b.box[3] && pip(x, z, b.pts)) return true; return false; };
   const roadDist = (x, z) => { let best = 1e9; for (const s of rg.get(key(Math.floor(x / GRID), Math.floor(z / GRID))) || []) { const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L)); best = Math.min(best, Math.hypot(x - (s[0] + dx * t), z - (s[1] + dz * t)) - s[4] / 2); } return best; };
   const o = { trunk: new Out(), palm: new Out(), ball: new Out(), mang: new Out(), lamp: new Out(), bulb: new Out(), tank: new Out(), cabin: new Out(), door: new Out(), balc: new Out() };
-  const GREENS = [[0.06, 0.2, 0.05], [0.07, 0.24, 0.06], [0.09, 0.26, 0.05], [0.05, 0.17, 0.05]], BARK = [0.18, 0.12, 0.07];
+  const GREENS = [[0.06, 0.2, 0.05], [0.07, 0.24, 0.06], [0.09, 0.26, 0.05], [0.05, 0.17, 0.05], [0.1, 0.23, 0.06], [0.06, 0.19, 0.08]], BARK = [0.18, 0.12, 0.07];
   // trees from the baked canopy mask (+ mangrove mask)
   const C = 11;
   for (let gx = 0; gx < 1000; gx += C) for (let gz = 0; gz < 1000; gz += C) {
@@ -164,7 +164,7 @@ function makeProps(ox, oz, bl, segs, roadLines) {
     const isMang = mang > 0.5 && tree < 0.55;
     const p = isMang ? mang * 0.85 : tree * 0.8; if (h1 * 1.7 % 1 > p) continue;
     if (inBuilding(x, z) || roadDist(x, z) < 1.6) continue;
-    const y = groundH(x, z), s = 0.75 + h2 * 0.7, g = GREENS[Math.floor(h1 * 97) % 4];
+    const y = groundH(x, z), s = 0.75 + h2 * 0.7, g = GREENS[Math.floor(h1 * 97) % GREENS.length];
     if (isMang) { o.mang.add(x, y + 0.8, z, h1 * 6.28, 2.2 * s, 1.5 * s, 2.2 * s, [g[0] * 0.8, g[1] * 1.1, g[2]]); continue; }
     if (y > 60) continue;
     const palm = y < 25 ? h2 < 0.6 : false, th = (palm ? 8 + h1 * 4 : 3 + h1 * 2.5) * s;

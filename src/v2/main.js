@@ -142,6 +142,14 @@ terrainMat.onBeforeCompile = (sh) => {
       sat*=mix(1.,.7+.6*n,fade);
       sat=mix(sat,sat*vec3(.85,1.06,.8)*(.75+.5*vn(vWP.xz*2.3)),mk.g*fade*.65);
       vec3 seabed=vec3(.15,.18,.16)*(.7+.3*n);
+      { // close to the camera: soil, grass and grit under the 10 m satellite colour, keeping its brightness
+        float near=1.-smoothstep(25.,240.,d), sl=dot(sat,vec3(.3,.59,.11))+1e-3;
+        float grassy=clamp(smoothstep(-.005,.05,sat.g-max(sat.r,sat.b)*.96)*.8+.25*vn(vWP.xz*.35)-.1,0.,1.);
+        vec3 soil=vec3(.40,.31,.22)*(.78+.44*vn(vWP.xz*.9)), grass=vec3(.17,.23,.09)*(.72+.56*vn(vWP.xz*1.3+7.));
+        vec3 det=mix(soil,grass,grassy); det*=sl/(dot(det,vec3(.3,.59,.11))+1e-3);
+        det*=1.-.28*step(.9,h21(floor(vWP.xz*5.)))*(1.-smoothstep(10.,45.,d));
+        sat=mix(sat,det,near*.7);
+        sat*=mix(1.,.82,near); }
       sat=mix(sat,seabed,smoothstep(2.,-6.,sdf));
       sat=mix(sat,sat*.82,smoothstep(14.,0.,sdf)*step(0.,sdf)*.5);
       sat*=1.-.32*uWet; sat=mix(sat,sat*vec3(.9,1.0,1.04),uWet*.5); // wet ground: darker, a touch cooler
@@ -240,7 +248,7 @@ uniform float uNight; varying vec4 vInfo; varying vec3 vWP; varying vec3 vWN;
 ${GLSL_NOISE}
 float rectAA(vec2 p, vec2 lo, vec2 hi, vec2 w){ vec2 a = smoothstep(lo - w, lo + w, p) * (1. - smoothstep(hi - w, hi + w, p)); return a.x * a.y; }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      float gGlass = 0.; vec3 gEmit = vec3(0.);
+      float gGlass = 0., gRough = -1., gMetal = 0.; vec3 gEmit = vec3(0.);
       if (vInfo.z > .5) {
         float ty = floor(vInfo.z - .5), seed = vInfo.y, H = vInfo.w;
         vec3 Nw = normalize(vWN), Tw = normalize(vec3(-Nw.z, 0., Nw.x) + 1e-5);
@@ -327,8 +335,32 @@ float rectAA(vec2 p, vec2 lo, vec2 hi, vec2 w){ vec2 a = smoothstep(lo - w, lo +
         float onN = step(.55, h21(id + seed * 7. + 1.));
         gEmit = o * back * onN * uNight * step(.5, gGlass + isShop + isBalc) * mix(vec3(1., .72, .38), vec3(.55, .7, 1.), step(.85, h21(id + 9.))) * .9;
         gGlass *= o * back;
+      } else if (vInfo.z < -.5) {                                                                               // roofs
+        float rk = -vInfo.z, seed = vInfo.y; vec3 Nw = normalize(vWN), p = vWP, base = diffuseColor.rgb;
+        float close = 1. - smoothstep(.12, .5, length(fwidth(p.xz)));                                          // metres of roof per pixel
+        if (Nw.y < .5) { base *= .9 + .1 * vn(p.xz * .7 + p.y); }                                              // parapet sides
+        else if (rk < 1.5) {                                                                                   // Mangalore tiles: courses, ribs, lichen
+          vec2 sd = normalize(Nw.xz + 1e-5); float along = dot(p.xz, sd) / .34, across = dot(p.xz, vec2(-sd.y, sd.x)) / .26;
+          float ri = floor(along), lap = smoothstep(0., .28, fract(along)), rib = .86 + .14 * sin((across + .5 * mod(ri, 2.)) * 6.2832);
+          base *= mix(1., (.74 + .26 * lap) * rib * (.9 + .18 * h21(vec2(ri, floor(across + .5 * mod(ri, 2.))) + seed)), close);
+          base = mix(base, base * vec3(.42, .40, .38), smoothstep(.45, .85, vn(p.xz * .25 + seed * 9.)) * .6);
+        } else if (rk < 2.5) {                                                                                 // tin sheets: corrugations, seams, rust, tarps
+          vec2 sd = normalize(Nw.xz + 1e-5); float across = dot(p.xz, vec2(-sd.y, sd.x));
+          base *= mix(1., .88 + .12 * sin(across * 41.9), close) * (1. - .25 * step(.96, fract(across / .9)) * close);
+          base = mix(base, vec3(.42, .24, .13), smoothstep(.5, .85, vn(p.xz * .3 + seed * 5.)) * .65);
+          float tarp = step(h21(vec2(seed, 5.)), .16) * step(.45, vn(p.xz * .18 + seed * 3.));
+          base = mix(base, vec3(.10, .26, .55) * (.85 + .15 * vn(p.xz * 2.)), tarp);                              // blue tarpaulin against the monsoon
+          gRough = mix(.5, .8, tarp); gMetal = .35 * (1. - tarp);
+        } else {                                                                                               // concrete terraces
+          base *= .84 + .3 * h21(floor(p.xz / 4.2 + seed * 7.));                                                // waterproofing renewed in patches
+          base = mix(base, base * vec3(.6, .64, .58), smoothstep(.55, .85, vn(p.xz * .21 + seed * 1.7)) * .5);  // damp, moss, soot
+          base *= 1. - .1 * close * (step(.97, fract(p.x / 1.2)) + step(.97, fract(p.z / 1.2)));                 // screed joints
+          base = mix(base, vec3(.82, .82, .8), step(h21(vec2(seed, 8.)), .14) * .7);                            // white heat-reflective paint
+        }
+        diffuseColor.rgb = base;
       }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, .36, gGlass * .8);')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, .36, gGlass * .8); if (gRough >= 0.) roughnessFactor = gRough;')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n      metalnessFactor = max(metalnessFactor, gMetal);')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += gEmit;');
 };
 const rMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -343,18 +375,33 @@ rMat.onBeforeCompile = (sh) => {
 };
 
 // ───────── Stage 3: shared prop geometry / materials ─────────
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 const propMeshes = [], bldCent = [], roadSegs = []; let tideNow = 0;
 const leafMat = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), solidMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
 const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 0 }); lampMats.push(lampBulbMat);
 const G3 = {
   trunk: new THREE.CylinderGeometry(0.14, 0.27, 1, 5).translate(0, 0.5, 0),
-  palm: (() => { const pos = [], F = 7; for (let i = 0; i < F; i++) { const a = (i / F) * 6.283, c = Math.cos(a), s = Math.sin(a); const root = [0, 0, 0], L = [c * 1.2 - s * 0.5, 0.35, s * 1.2 + c * 0.5], Rr = [c * 1.2 + s * 0.5, 0.35, s * 1.2 - c * 0.5], tip = [c * 3.1, -0.9, s * 3.1]; pos.push(...root, ...L, ...tip, ...root, ...tip, ...Rr); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })(),
-  ball: new THREE.IcosahedronGeometry(1, 1), mang: new THREE.IcosahedronGeometry(1, 0),
+  palmOld: (() => { const pos = [], F = 7; for (let i = 0; i < F; i++) { const a = (i / F) * 6.283, c = Math.cos(a), s = Math.sin(a); const root = [0, 0, 0], L = [c * 1.2 - s * 0.5, 0.35, s * 1.2 + c * 0.5], Rr = [c * 1.2 + s * 0.5, 0.35, s * 1.2 - c * 0.5], tip = [c * 3.1, -0.9, s * 3.1]; pos.push(...root, ...L, ...tip, ...root, ...tip, ...Rr); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })(),
+  palm: (() => { // nine arching, drooping fronds with a slight V, plus a cluster of coconuts
+    const pos = [], col = [], F = 7, S = 2;
+    for (let f = 0; f < F; f++) { const a = (f / F) * 6.283 + Math.sin(f * 2.3) * 0.2, c = Math.cos(a), s = Math.sin(a), L = 3.0 + 0.5 * Math.sin(f * 1.7), lift = 0.7 + 0.3 * Math.cos(f * 3.1);
+      const at = (t, side) => { const w = 0.62 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * side, r = L * t, y = lift * t * 1.6 - 2.4 * t * t; return [c * r - s * w, y - Math.abs(w) * 0.22, s * r + c * w]; };
+      for (let i = 0; i < S; i++) { const t0 = i / S, t1 = (i + 1) / S, k0 = 0.4 + 0.42 * t0, k1 = 0.4 + 0.42 * t1;
+        for (const side of [-1, 1]) { const A = at(t0, 0), B = at(t1, 0), Cc = at(t1, side), D = at(t0, side); pos.push(...A, ...B, ...Cc, ...A, ...Cc, ...D); col.push(k0, k0, k0, k1, k1, k1, k1, k1, k1, k0, k0, k0, k1, k1, k1, k0, k0, k0); } } }
+    const nut = new THREE.IcosahedronGeometry(0.16, 0).toNonIndexed(), np = nut.attributes.position;
+    for (const [x, z] of []) for (let i = 0; i < np.count; i++) { pos.push(np.getX(i) + x, np.getY(i) - 0.25, np.getZ(i) + z); col.push(1.4, 0.75, 0.3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); const gi = mergeVertices(g, 1e-3); gi.computeVertexNormals(); return gi; })(),
+  ball: (() => { // an irregular canopy: five lobes, jittered, darker underneath (self-shade baked into vertex colour)
+    const lobes = [[0, 0.05, 0, 1], [0.55, -0.15, 0.2, 0.74], [-0.5, -0.1, -0.3, 0.78], [-0.1, -0.2, 0.55, 0.66]].map(([x, y, z, r], i) => new THREE.IcosahedronGeometry(r, 0).translate(x, y, z)); // 80 triangles, same as the old single sphere
+    const g = mergeGeometries(lobes.map((l) => l.toNonIndexed())), p = g.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), j = 1 + 0.13 * Math.sin(x * 7.1 + z * 5.3 + y * 3.7); p.setXYZ(i, x * j, y * j, z * j); const k = 0.42 + 0.42 * Math.min(1, Math.max(0, (y + 0.9) / 1.6)); col.set([k, k, k * 0.95], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const gi = mergeVertices(g.deleteAttribute('normal'), 1e-3); gi.computeVertexNormals(); return gi; })(), // shared corners: ~6x fewer vertices to shade
+  mang: new THREE.IcosahedronGeometry(1, 0),
   lamp: new THREE.CylinderGeometry(0.06, 0.09, 5.2, 6).translate(0, 2.6, 0), bulb: new THREE.SphereGeometry(0.28, 6, 4),
   tank: new THREE.CylinderGeometry(0.55, 0.55, 1.1, 10), box: new THREE.BoxGeometry(1, 1, 1),
 };
-const PROP_DEF = { trunk: [G3.trunk, solidMat, true], palm: [G3.palm, leafMat, true], ball: [G3.ball, leafMat, true], mang: [G3.mang, leafMat, false], lamp: [G3.lamp, solidMat, false], bulb: [G3.bulb, lampBulbMat, false], tank: [G3.tank, solidMat, true], cabin: [G3.box, solidMat, true], door: [G3.box, solidMat, false], balc: [G3.box, solidMat, true] };
+const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true, side: THREE.DoubleSide });
+const PROP_DEF = { trunk: [G3.trunk, solidMat, true], palm: [G3.palm, canopyMat, true], ball: [G3.ball, canopyMat, true], mang: [G3.mang, leafMat, false], lamp: [G3.lamp, solidMat, false], bulb: [G3.bulb, lampBulbMat, false], tank: [G3.tank, solidMat, true], cabin: [G3.box, solidMat, true], door: [G3.box, solidMat, false], balc: [G3.box, solidMat, true] };
 // Props are batched per 1 km tile with a tight bounding sphere, so tiles out of view (or outside the shadow box) are skipped.
 // Small things also stop being drawn once they are too far away to make out. Trees and lamp bulbs (the night lights) always stay.
 const PROP_FAR = { door: 380, balc: 520, tank: 800, lamp: 900, cabin: 1100, trunk: 2600 }, propCells = []; let propsOn = true, cullT = 0;

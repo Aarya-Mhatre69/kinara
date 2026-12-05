@@ -67,7 +67,27 @@ The original plan for this phase follows.
 8. **Weathering:** algae streaks running down from parapets and slabs, rust under AC units, mismatched repaint patches and plaster grain, all scaled by a per-building "age".
 9. **Detail that fades with distance** (window → column stripes → average facade tone), so far views don't flicker or moiré.
 
-### Phase 3: roofs, ground and trees (about 2 days)
+### Phase 3: roofs, ground and trees ✅ done 2026-12-05
+
+![Phase 3: street view after phase 2 (left), after phase 3 (middle), the new trees (right)](media/realism/phase3_before_after.jpg)
+
+What shipped:
+- **Roof materials.** The worker tags every roof as Mangalore tile, tin sheet or concrete terrace; these go in the third `aInfo` value as negative codes.
+  - **Tiles:** staggered courses, ribs and dark lichen.
+  - **Tin:** corrugations, sheet seams, rust and some metallic sheen. About one in six tin roofs has a blue monsoon tarpaulin.
+  - **Concrete terraces:** patched waterproofing, damp and moss, screed joints, and some white heat-reflective paint.
+- **Trees.**
+  - Canopies are now four jittered lobes, darker underneath.
+  - Coconut palms have seven arching, drooping fronds with a slight V-shape.
+  - Two more shades of green were added.
+- **Ground close up.** Within about 240 m of the camera, soil and grass detail sits under the satellite colour, keeping its brightness, plus fine grit up close. Close ground is also slightly darker, so streets are less bleached.
+- **Contact shading.** We already get this from the baked ambient occlusion, plus the splash grime from Phase 2.
+
+**Performance.** Benchmarked back to back with Phase 2 at 1600×900: about 8.9 ms against 10.2 ms (three runs each, so no slower).
+
+What I tried first: detailed canopies (about 400 triangles) and palms (216). These doubled frame time, because about 10,000 trees are drawn twice (once for shadows). The final trees use 80 triangles for canopies and 56 for palms.
+
+The original plan for this phase follows.
 10. **Terrace roofs:** concrete screed, waterproofing patches, black water tanks (we already place these as props) and parapets.
 11. **Small structures:** tin sheeting with corrugations, rust and blue tarpaulins. Near the coast, Mangalore tile roofs with a ridge.
 12. **Contact shadows:** darken wall bases near neighbours, using the baked building ambient occlusion we already make.
