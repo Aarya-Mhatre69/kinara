@@ -130,9 +130,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md). Every merged contribution is cred
 
 <a href="https://github.com/Aarya-Mhatre69/kinara/graphs/contributors"><img src="https://contrib.rocks/image?repo=Aarya-Mhatre69/kinara" alt="Contributors"></a>
 
-<br><br>
 
-<a href="https://star-history.com/#Aarya-Mhatre69/kinara&Date"><img src="https://api.star-history.com/svg?repos=Aarya-Mhatre69/kinara&type=Date&theme=dark" width="70%" alt="Star history"></a>
 
 </div>
 
