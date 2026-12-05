@@ -1,0 +1,17 @@
+data/raw/
+data/cache/
+node_modules/
+*.log
+.DS_Store
+# build output (rebuilt by `python tools/build_dist.py`, deployed with Vercel)
+dist/
+kinara-dist.zip
+.vercel/
+# video working files (frames, probes); the finished video lives in docs/media
+brag-output/work/frames/
+brag-output/work/probe/
+brag-output/work/*.wav
+__pycache__/
+brag-output/*.mp4
+brag-output/*.gif
+brag-output/*.jpg

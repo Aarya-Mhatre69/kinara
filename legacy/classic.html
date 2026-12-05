@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinara — a living Konkan coast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0f1a;color:#eef2f6;font-family:'Mukta',system-ui,sans-serif}
+  canvas{display:block;width:100%;height:100%}
+  .glass{background:rgba(12,18,30,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+  #brand{position:fixed;left:20px;top:16px;pointer-events:none}
+  #brand h1{margin:0;font:600 22px 'Josefin Sans',sans-serif;letter-spacing:.35em}
+  #brand p{margin:2px 0 0;font-size:12px;opacity:.7}
+  #hud{position:fixed;right:16px;top:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:13px}
+  #hud button,#views button{background:rgba(255,255,255,.08);color:inherit;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+  #hud button:hover,#views button:hover{background:rgba(255,255,255,.2)}
+  #clock{font:600 15px 'Josefin Sans',sans-serif;min-width:92px}
+  #hud input{width:150px}
+  #views{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);padding:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+  #card{position:fixed;left:16px;bottom:16px;width:300px;padding:14px 16px}
+  #card[hidden]{display:none}
+  #card h2{margin:0 0 2px;font-size:18px}
+  #card .role{font-size:12px;opacity:.65;margin-bottom:8px}
+  #card p{margin:6px 0;font-size:13px;line-height:1.35}
+  #card .say{font-size:15px;color:#ffd58a}
+  #card .x{position:absolute;right:10px;top:8px;cursor:pointer;opacity:.6}
+  #bubbles div,#tags div{position:fixed;left:0;top:0;pointer-events:none;will-change:transform}
+  .bub{background:rgba(255,252,244,.95);color:#222;padding:6px 10px;border-radius:12px;font-size:14px;line-height:1.2;text-align:center;max-width:210px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .bub small{display:block;font-size:11px;color:#666;margin-top:2px}
+  .tag{background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;font-size:11px;letter-spacing:.05em}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 18px;max-width:80vw;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;font-size:14px}
+  #toast.show{opacity:1}
+  #eggs{position:fixed;left:20px;top:64px;font-size:13px;opacity:.85;pointer-events:none}
+  #help{position:fixed;right:16px;bottom:16px;font-size:11px;opacity:.55;text-align:right;max-width:260px;line-height:1.4}
+  #loading{position:fixed;inset:0;background:#0a0f1a;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s;z-index:9}
+  #loading h1{font:600 30px 'Josefin Sans',sans-serif;letter-spacing:.5em;margin:0 0 8px}
+  #loading p{opacity:.6;font-size:13px;margin:0}
+  #loading.done{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading"><h1>KINARA</h1><p>Laying out the shore, the boats and the people…</div>
+<div id="brand"><h1>KINARA</h1><p>किनारा · Mora, Uran — Raigad coast (prototype)</p></div>
+<div id="eggs">✦ Easter eggs 0 / 6</div>
+<div id="hud" class="glass">
+  <span id="clock">17:30</span>
+  <input id="time" type="range" min="0" max="24" step="0.05" value="17.5">
+  <button id="pause">⏸</button>
+  <button id="sound">🔇 Sound</button>
+  <button id="labels">Bubbles ✓</button>
+</div>
+<div id="views" class="glass"></div>
+<div id="card" class="glass" hidden><span class="x" id="cardx">✕</span><h2 id="cname"></h2><div class="role" id="crole"></div><p id="cbio"></p><p id="cact"></p><p class="say" id="csay"></p></div>
+<div id="bubbles"></div><div id="tags"></div>
+<div id="toast" class="glass"></div>
+<div id="help">Drag to orbit · scroll to zoom · right-drag to pan · WASD to move<br>Click a person to follow · Esc to release · Space to pause time<br>Inspired by Mumbai 3D (mumbai-3d.easemyhood.workers.dev)</div>
+<script type="module" src="../src/main.js"></script>
+</body>
+</html>

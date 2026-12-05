@@ -1,0 +1,14 @@
+{
+  "name": "kinara",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Kinara — a calm, living 3D slice-of-life of the Uran coast, built from real map data.",
+  "scripts": {
+    "test": "node tests/validate.mjs",
+    "check": "node tests/check-syntax.mjs",
+    "serve": "python tools/serve.py",
+    "build": "python tools/build_dist.py"
+  },
+  "license": "MIT"
+}

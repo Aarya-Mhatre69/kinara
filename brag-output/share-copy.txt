@@ -1,0 +1,1 @@
+I rebuilt Uran, a fishing town on the Konkan coast, in 3D from open map data (16,504 real buildings) and then let it live: 322 people with their own days, trains, boats, the monsoon, Diwali lights and a score that's generated live. It's meant to be watched, not played. Open it, follow someone, and stay a while. {{LIVE_URL}}

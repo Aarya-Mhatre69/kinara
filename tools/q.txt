@@ -1,0 +1,11 @@
+[out:json][timeout:90];
+(
+ way["building"](18.866,72.925,18.900,72.962);
+ way["highway"](18.866,72.925,18.900,72.962);
+ way["natural"~"coastline|water|wetland|beach"](18.866,72.925,18.900,72.962);
+ way["landuse"](18.866,72.925,18.900,72.962);
+ way["leisure"](18.866,72.925,18.900,72.962);
+ way["man_made"~"pier|breakwater"](18.866,72.925,18.900,72.962);
+ node["amenity"~"place_of_worship|marketplace|ferry_terminal"](18.866,72.925,18.900,72.962);
+);
+out geom;

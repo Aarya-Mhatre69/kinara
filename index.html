@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinara — a day on the Uran coast</title>
+<meta name="description" content="A living 3D slice-of-life of the Uran coast, Raigad — real map data, real places, a village going about its day.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600&family=Mukta:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root{--glass:rgba(14,20,32,.56);--line:rgba(255,255,255,.13);--accent:#f2b14e;--ink:#eef2f6}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0f1a;color:var(--ink);font-family:'Mukta',system-ui,sans-serif}
+  canvas{display:block;width:100%;height:100%}
+  button,select{font:inherit;color:inherit}
+  .glass,.panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px}
+  .fade{transition:opacity .6s ease}
+  body.idle .fade{opacity:0;pointer-events:none}
+
+  /* brand + live line */
+  #brand{position:fixed;left:22px;top:18px;pointer-events:none;z-index:4;text-shadow:0 1px 12px rgba(0,0,0,.45)}
+  #brand h1{margin:0;font:600 20px 'Josefin Sans',sans-serif;letter-spacing:.42em}
+  #brand p{margin:3px 0 0;font-size:12px;opacity:.75}
+  #live{margin-top:10px;display:flex;gap:10px;align-items:center;font-size:13px}
+  #clock{font:600 22px 'Josefin Sans',sans-serif;letter-spacing:.04em}
+  #wxlabel{opacity:.85;font-size:13px}
+
+  /* round icon buttons */
+  #topbtns{position:fixed;right:18px;top:16px;display:flex;gap:8px;z-index:6}
+  .ib{height:40px;min-width:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);cursor:pointer;font-size:13px;display:flex;align-items:center;gap:7px;transition:background .2s,transform .15s}
+  .ib:hover{background:rgba(255,255,255,.16)} .ib:active{transform:scale(.97)} .ib.on{background:rgba(242,177,78,.26);border-color:rgba(242,177,78,.6)}
+
+  /* place chips */
+  #views{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;z-index:4;max-width:min(94vw,900px);overflow-x:auto;padding:6px;scrollbar-width:none}
+  #views::-webkit-scrollbar{display:none}
+  #views button{white-space:nowrap;padding:7px 14px;border-radius:18px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);cursor:pointer;font-size:13px}
+  #views button:hover{background:rgba(255,255,255,.18)}
+
+  /* panels */
+  .panel{position:fixed;z-index:7;padding:16px 18px}
+  .panel[hidden]{display:none}
+  .panel h3{margin:0 0 10px;font:600 13px 'Josefin Sans',sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.8}
+  #people{left:18px;top:96px;width:300px;max-height:calc(100vh - 220px);overflow:auto}
+  #plist{display:flex;flex-direction:column;gap:2px}
+  .pp{display:flex;gap:10px;align-items:center;padding:8px 8px;border-radius:12px;cursor:pointer}
+  .pp:hover{background:rgba(255,255,255,.1)}
+  .pp i{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+  .pp b{display:block;font-weight:600;font-size:14px;line-height:1.15}
+  .pp span{display:block;font-size:12px;opacity:.7;line-height:1.25}
+  #settings{right:18px;top:64px;width:320px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}
+  .row label{opacity:.8}
+  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .seg button,#settings select{padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);cursor:pointer;font-size:12px}
+  .seg button:hover{background:rgba(255,255,255,.18)} .seg button.on{background:rgba(242,177,78,.3);border-color:rgba(242,177,78,.6)}
+  #settings select option{color:#111}
+  #settings input[type=range]{width:100%;accent-color:var(--accent)}
+  hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+  #vrslot{min-height:8px}
+
+  /* person card */
+  #card{position:fixed;left:18px;bottom:72px;width:330px;padding:14px 16px;z-index:6}
+  #card[hidden]{display:none}
+  #card h2{margin:0 0 1px;font-size:19px;font-weight:600}
+  #card .role{font-size:12px;opacity:.65;margin-bottom:6px}
+  #card p{margin:5px 0;font-size:13px;line-height:1.38}
+  #card .say{font-size:15px;color:#ffd58a}
+  #card .x{position:absolute;right:12px;top:8px;cursor:pointer;opacity:.6;font-size:15px}
+  #card .nowline{font-size:13px;margin:8px 0 2px}
+  #card .nowline b{color:var(--accent);font-weight:600}
+  #cplan{margin:8px 0 4px}
+  .tl{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.14)}
+  .tl i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:rgba(255,255,255,.55)}
+  .tl .cur{position:absolute;top:-5px;width:2px;height:16px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  .tlh{display:flex;justify-content:space-between;font-size:10px;opacity:.55;margin-top:5px}
+  #card .btns{display:flex;gap:6px;margin-top:8px}
+  #card .btns button{padding:5px 11px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-size:12px}
+  #card .btns button.on{background:rgba(242,177,78,.3);border-color:rgba(242,177,78,.6)}
+
+  /* labels */
+  #tags,#ntags,#bubbles{position:fixed;inset:0;pointer-events:none;z-index:2}
+  #tags div,#ntags div,#bubbles div{position:fixed;left:0;top:0;pointer-events:none;will-change:transform}
+  #tags div{background:rgba(0,0,0,.45);padding:2px 9px;border-radius:9px;font-size:11px;letter-spacing:.04em;white-space:nowrap}
+  .bub{background:rgba(255,252,244,.96);color:#222;padding:6px 11px;border-radius:13px;font-size:14px;line-height:1.2;text-align:center;max-width:220px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+  .bub small{display:block;font-size:11px;color:#666;margin-top:2px}
+  .ntag{background:rgba(0,0,0,.55);padding:2px 9px;border-radius:9px;font-size:11px;letter-spacing:.05em;color:#ffd58a}
+
+  #toast{position:fixed;left:50%;top:78px;transform:translateX(-50%);padding:10px 20px;max-width:80vw;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;font-size:14px;z-index:9}
+  #toast.show{opacity:1}
+  #info{position:fixed;right:18px;bottom:20px;font-size:10.5px;opacity:.45;text-align:right;line-height:1.5;pointer-events:none;z-index:3}
+  #credit{position:fixed;left:22px;bottom:18px;font-size:10.5px;opacity:.4;line-height:1.5;pointer-events:none;z-index:3;max-width:240px}
+  #caption{position:fixed;left:50%;top:22px;transform:translateX(-50%);font:600 12px 'Josefin Sans',sans-serif;letter-spacing:.3em;text-transform:uppercase;opacity:0;transition:opacity .8s;z-index:5;pointer-events:none}
+  #caption.show{opacity:.85}
+
+  body.reduce *{transition-duration:.01s!important;animation:none!important}
+  #veil{position:fixed;inset:0;background:#05080f;opacity:0;pointer-events:none;z-index:8;transition:opacity .8s ease}
+  #byline{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);font-size:11px;opacity:.5;letter-spacing:.04em;z-index:3;white-space:nowrap}
+  #byline a{color:inherit;text-decoration:underline;pointer-events:auto}
+  body.photo>*:not(canvas):not(#flash):not(script){visibility:hidden!important}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30;transition:opacity .6s}
+  #loading{position:fixed;inset:0;background:#0a0f1a;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .9s;z-index:20}
+  #loading h1{font:600 30px 'Josefin Sans',sans-serif;letter-spacing:.5em;margin:0 0 10px}
+  #loading p{opacity:.65;font-size:13px;margin:0 0 14px}
+  #bar{width:260px;height:3px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  #loading.done{opacity:0;pointer-events:none}
+  @media (max-width:700px){#people,#settings{left:10px;right:10px;width:auto}#card{width:calc(100vw - 20px);left:10px}#credit{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading"><h1>KINARA</h1><p id="ltext">Loading baked terrain…</p><div id="bar"><i id="barfill"></i></div></div>
+
+<header id="brand">
+  <h1>KINARA</h1><p id="sub">a day on the Uran coast · Raigad</p>
+  <div id="live"><span id="clock">17:30</span><span id="wxlabel">Clear</span></div>
+</header>
+<div id="caption"></div>
+<div id="veil"></div><div id="flash"></div>
+
+<nav id="topbtns" class="fade">
+  <button class="ib" id="bpeople" title="Meet the people">People</button>
+  <button class="ib" id="bwander" title="Let the camera wander from person to person">Wander</button>
+  <button class="ib" id="bsound" title="Ambient sound and music">♪ Sound</button>
+  <button class="ib" id="bsettings" title="Time, weather, layers">Settings</button>
+</nav>
+
+<aside id="people" class="panel" hidden><h3>People of Uran</h3><div id="plist"></div></aside>
+
+<section id="settings" class="panel" hidden>
+  <h3>The day</h3>
+  <input id="time" type="range" min="0" max="24" step="0.05" value="17.5">
+  <div class="row"><div class="seg"><button data-h="6.3">Sunrise</button><button data-h="12">Midday</button><button data-h="17.6">Golden hour</button><button data-h="22">Night</button></div></div>
+  <div class="row"><label>Speed</label><div class="seg" id="speedseg"><button data-s="0">Paused</button><button data-s="0.004">Slow</button><button data-s="0.008" class="on">Normal</button><button data-s="0.03">Fast</button></div></div>
+  <div class="row"><label>Weather</label><div class="seg" id="wxseg"><button data-w="auto" class="on">Natural</button><button data-w="clear">Clear</button><button data-w="rain">Rain</button><button data-w="storm">Storm</button><button data-w="mist">Mist</button></div></div>
+  <div class="row"><label>Season</label><div class="seg" id="seasonseg"><button data-s="auto" class="on">Natural</button><button data-s="summer">Summer</button><button data-s="monsoon">Monsoon</button><button data-s="winter">Winter</button></div></div>
+  <div class="row"><label>Festival</label><div class="seg" id="festseg"><button data-f="none" class="on">None</button><button data-f="diwali">Diwali</button><button data-f="ganesh">Ganesh</button></div></div>
+  <hr>
+  <h3>Moments</h3>
+  <div class="row"><div class="seg" id="momseg"><button id="bsunrise">Hold sunrise</button><button id="bsunset">Hold sunset</button><button id="blofi" title="L">Lo-fi mode</button><button id="bphoto">Photo</button><button id="bshare">Copy share link</button></div></div>
+  <hr>
+  <h3>Show</h3>
+  <div class="row"><div class="seg" id="layerseg"><button id="tbld" class="on">Buildings</button><button id="troad" class="on">Roads</button><button id="tprop" class="on">Trees &amp; props</button><button id="tlab" class="on">Place names</button><button id="tbub" class="on">Speech</button></div></div>
+  <div class="row"><label>Quality</label><select id="quality"><option value="lite">Light</option><option value="med" selected>Balanced</option><option value="high">High</option></select></div>
+  <div class="row"><label>Ambience (sea, rain, voices)</label><button class="ib" id="sound" style="height:30px;font-size:12px">Off</button></div>
+  <div class="row"><label>Music</label><button class="ib" id="music" style="height:30px;font-size:12px">Off</button></div>
+  <div class="row"><label>Reduce motion &amp; flashes</label><button class="ib" id="breduce" style="height:30px;font-size:12px">Reduce</button></div>
+  <div class="row"><label>Drift (slow camera orbit)</label><button class="ib" id="bdrift" style="height:30px;font-size:12px">Drift</button></div>
+  <div class="row" style="opacity:.6;font-size:11.5px;line-height:1.4">Drag to orbit 360° · hold then drag (or Shift+drag) to grab and move the map · right-drag also glides · scroll to zoom · W A S D move · Q / E turn · R / F tilt</div>
+  <div class="row"><label>Headset</label><div id="vrslot"></div></div>
+  <input id="speed" type="hidden" value="0.008"><button id="pause" hidden></button>
+</section>
+
+<div id="views" class="fade"></div>
+<div id="tags"></div><div id="ntags"></div><div id="bubbles"></div>
+<div id="toast" class="glass"></div>
+<div id="card" class="glass" hidden>
+  <span class="x" id="cardx">✕</span><h2 id="cname"></h2><div class="role" id="crole"></div>
+  <p id="cbio"></p><div class="nowline" id="cnow"></div><div id="cplan"></div><p class="say" id="csay"></p><p id="cact" hidden></p>
+  <div class="btns"><button id="bchase" class="on">Follow behind</button><button id="bfree">Free look</button></div>
+</div>
+<div id="info"></div>
+<div id="byline" class="fade"></div>
+<div id="credit" class="fade">Map data © OpenStreetMap contributors · Overture Maps · Copernicus Sentinel-2 &amp; DEM · Inspired by Mumbai 3D</div>
+<script type="module" src="src/v2/main.js"></script>
+</body>
+</html>
