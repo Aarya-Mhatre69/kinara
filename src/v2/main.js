@@ -627,7 +627,18 @@ function buildCoast() {
         for (const off of [-6, 0, 6]) { const h = off === 0 ? 23 : 28; let prev = null; for (let s = 0; s <= 10; s++) { const u = s / 10, x = a[0] + dx * u + px * off, z = a[1] + dz * u + pz * off, y = lerp(groundH(a[0], a[1]), groundH(b[0], b[1]), u) + h - 4 * Math.sin(Math.PI * u) * (L / 400); if (prev) seg.push(...prev, x, y, z); prev = [x, y, z]; } } } });
     scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)), new THREE.LineBasicMaterial({ color: 0x2a2c2f })));
   }
-  if (tanks.length) { const tk = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 18).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.2 }), tanks.length), o = new THREE.Object3D(); tanks.forEach((t, i) => { const p = t.p, r = t.r || (5 + ((p[0] * 7.1 + p[1] * 3.3) % 4 + 4) % 4), h = 7 + ((p[0] + p[1]) % 5 + 5) % 5; o.position.set(p[0], groundH(p[0], p[1]), p[1]); o.scale.set(r, h, r); o.updateMatrix(); tk.setMatrixAt(i, o.matrix); tk.setColorAt(i, new THREE.Color().setHSL(0.1, 0.05, 0.55 + (i % 3) * 0.12)); }); tk.castShadow = true; scene.add(tk); }
+  if (tanks.length) { // port oil tanks: taller as they get wider, with a shallow cone roof, a walkway rim and a dark concrete base
+    const n = tanks.length, part = (geo, rough, metal) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal }), n); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+    const body = part(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0), 0.62, 0.15), roof = part(new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, 0.5, 0), 0.7, 0.2), rim = part(new THREE.CylinderGeometry(1, 1, 1, 28), 0.55, 0.3), base = part(new THREE.CylinderGeometry(1, 1, 1, 28), 0.95, 0), o = new THREE.Object3D(), col = new THREE.Color();
+    const place = (m, i, x, y, z, rx, h) => { o.position.set(x, y, z); o.scale.set(rx, h, rx); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
+    tanks.forEach((t, i) => {
+      const [x, z] = t.p, jit = ((x * 7.1 + z * 3.3) % 1 + 1) % 1, r = t.r || 5 + jit * 4, h = Math.min(22, 7 + r * 0.45) + jit * 2.5;
+      let lo = groundH(x, z), hi = lo; for (let a = 0; a < 8; a++) { const g = groundH(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r); lo = Math.min(lo, g); hi = Math.max(hi, g); } // sit level on sloping ground
+      const y = hi + 0.4, rust = jit > 0.8;
+      place(base, i, x, (lo - 0.5 + y) / 2, z, r * 1.05, y - lo + 0.5); place(body, i, x, y, z, r, h); place(roof, i, x, y + h, z, r, Math.max(0.8, r * 0.14)); place(rim, i, x, y + h, z, r * 1.025, 0.45);
+      col.setHSL(rust ? 0.06 : 0.1, rust ? 0.28 : 0.06, rust ? 0.4 : 0.5 + (i % 3) * 0.06); body.setColorAt(i, col); roof.setColorAt(i, col.clone().multiplyScalar(0.86)); rim.setColorAt(i, col.clone().multiplyScalar(0.55)); base.setColorAt(i, col.setRGB(0.12, 0.115, 0.1));
+    });
+  }
   return { spots: spots.length, boats: bi, towers: towers.length, tanks: tanks.length };
 }
 function animateCoast(dt) {
